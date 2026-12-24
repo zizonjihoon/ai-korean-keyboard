@@ -1,28 +1,37 @@
 package com.jihoon.aikoreanboard
 
 import android.content.Intent
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.inputmethodservice.InputMethodService
 import android.os.Handler
 import android.os.Looper
+import android.os.VibrationEffect
+import android.os.Vibrator
 import android.text.InputType
+import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import android.widget.PopupWindow
 import android.widget.TextView
 import java.util.ArrayDeque
 import java.util.concurrent.Executors
 
 /**
- * 실시간 2단계 AI 한글 오타 수정 키보드 (InputMethodService).
+ * 수동 [문장 교정] 2단계 AI 한글 오타 수정 키보드 (InputMethodService).
  *
- * 1단계 (오프라인, 즉시): 스페이스/문장부호/엔터 시 단어·구문 오타를 OfflineSpellChecker 로 교정.
- * 2단계 (Gemini, 600ms debounce): 문장이 길어지거나 마침표/스페이스 후 멈추면 커서 앞 문장을
- *         gemini-2.0-flash 로 재교정. API 키 없음/오류 시 1단계 오프라인 규칙 교정으로 자동 폴백.
- *
- * - 입력 중에는 대기 중인 debounce 를 취소하고, 진행 중이던 요청 ID를 무효화한다.
- * - 응답이 왔을 때 '요청 시점의 커서 앞 문장'이 그대로일 때만 치환한다 (경쟁 상태 방지).
- * - 비밀번호/PIN/숫자 입력란에서는 교정과 AI 전송을 자동 중지한다.
+ * - 입력 중(타자/스페이스/문장부호/엔터)에는 오타 검사·정규식·Gemini 호출·debounce 예약을 전혀 하지 않고
+ *   글자 입력만 즉시 처리한다 (setComposingText 로 한글 조합).
+ * - 상단 [문장 교정] 버튼을 눌렀을 때만 커서 앞 문장을 교정한다.
+ *   1단계 (오프라인, 즉시): OfflineSpellChecker 로 교정해 바로 적용.
+ *   2단계 (Gemini): API 키가 있으면 1단계 결과 문장을 gemini-2.0-flash 로 문맥 교정.
+ *   API 키가 없거나 실패하면 1단계 결과를 유지한다.
+ * - [되돌리기]: 교정 전 원래 문장으로 복구 (1단계+2단계가 연달아 적용돼도 한 번에 복구).
+ * - 자음 ㄱ/ㄷ/ㅂ/ㅅ/ㅈ, 모음 ㅐ/ㅔ 를 270ms 이상 길게 누르면 ㄲ/ㄸ/ㅃ/ㅆ/ㅉ, ㅒ/ㅖ 입력
+ *   (12ms 진동 + 키 위 미리보기 PopupWindow, 손 떼면 즉시 dismiss, 중복 입력 방지).
+ * - 비밀번호/PIN/숫자 입력란에서는 교정과 AI 전송을 하지 않는다.
  */
 class AiKoreanImeService : InputMethodService() {
 
@@ -50,11 +59,19 @@ class AiKoreanImeService : InputMethodService() {
     private var isPrivateField = false
     private var isNumericField = false
 
-    private var latestRequestId = 0L
+    /** 진행 중인 [문장 교정] 요청 ID. 새 요청/되돌리기/입력 시작 시 증가시켜 오래된 응답을 버린다. */
+    private var correctionRequestId = 0L
     private val undoStack = ArrayDeque<UndoEntry>()
 
     private val koKeys = ArrayList<Pair<TextView, Char>>()
     private val enKeys = ArrayList<Pair<TextView, Char>>()
+
+    // --- 롱프레스(쌍자음) 상태 ---
+    private var longPressView: TextView? = null
+    private var longPressTriggered = false
+    private var longPressCancelled = false
+    private var longPressRunnable: Runnable? = null
+    private var longPressPreview: PopupWindow? = null
 
     private var repeatingBackspace = false
     private val backspaceRepeater = object : Runnable {
@@ -64,8 +81,6 @@ class AiKoreanImeService : InputMethodService() {
             mainHandler.postDelayed(this, BACKSPACE_REPEAT_MS)
         }
     }
-
-    private val aiRunnable = Runnable { triggerSentenceCorrection(auto = true) }
 
     // ---------------------------------------------------------------------
     // 생명주기
@@ -87,7 +102,7 @@ class AiKoreanImeService : InputMethodService() {
 
         view.findViewById<View>(R.id.btnUndo).setOnClickListener { handleUndo() }
         view.findViewById<View>(R.id.btnFix).setOnClickListener {
-            triggerSentenceCorrection(auto = false)
+            triggerSentenceCorrection()
         }
         view.findViewById<View>(R.id.btnSettings).setOnClickListener { openSettings() }
 
@@ -112,7 +127,9 @@ class AiKoreanImeService : InputMethodService() {
         isShift = false
         isSymbolMode = isNumericField // 숫자 입력란이면 숫자/기호 패널로 시작
 
-        cancelPendingAi()
+        invalidateCorrectionRequest()
+        cancelLongPress()
+        dismissLongPressPreview()
         repeatingBackspace = false
         mainHandler.removeCallbacks(backspaceRepeater)
         composer.reset()
@@ -126,8 +143,11 @@ class AiKoreanImeService : InputMethodService() {
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        // 입력 타입은 뷰가 뜰 때 한 번만 계산해 캐싱한다 (타이핑 중 재계산 없음).
         val inputType = info?.inputType ?: InputType.TYPE_CLASS_TEXT
+        val cls = inputType and InputType.TYPE_MASK_CLASS
         isPrivateField = isSensitiveInputType(inputType)
+        isNumericField = cls == InputType.TYPE_CLASS_NUMBER || cls == InputType.TYPE_CLASS_PHONE
         if (keyboardRoot != null) {
             updateStatus(idleStatus())
         }
@@ -135,13 +155,16 @@ class AiKoreanImeService : InputMethodService() {
 
     override fun onFinishInputView(finishingInput: Boolean) {
         super.onFinishInputView(finishingInput)
-        cancelPendingAi()
+        invalidateCorrectionRequest()
+        cancelLongPress()
+        dismissLongPressPreview()
         repeatingBackspace = false
         mainHandler.removeCallbacks(backspaceRepeater)
     }
 
     override fun onDestroy() {
         mainHandler.removeCallbacksAndMessages(null)
+        dismissLongPressPreview()
         executor.shutdownNow()
         super.onDestroy()
     }
@@ -163,7 +186,12 @@ class AiKoreanImeService : InputMethodService() {
                 val key = tag.substringAfter("en:")[0]
                 enKeys.add(root to key)
             }
-            root.setOnClickListener { onKeyViewClick(root, tag) }
+            if (tag.startsWith("ko:") && HangulComposer.longPressJamo(tag.substringAfter("ko:")[0]) != null) {
+                // 쌍자음 롱프레스 지원 키: 터치 이벤트로 탭/롱프레스를 직접 구분한다.
+                root.setOnTouchListener(longPressTouchListener)
+            } else {
+                root.setOnClickListener { onKeyViewClick(root, tag) }
+            }
             if (tag == "backspace") {
                 root.setOnLongClickListener {
                     handleBackspace()
@@ -188,12 +216,161 @@ class AiKoreanImeService : InputMethodService() {
         }
     }
 
+    /** ㄱ/ㄷ/ㅂ/ㅅ/ㅈ, ㅐ/ㅔ 키 전용 터치 처리: 짧은 탭은 일반 자음, 270ms 이상 누르면 쌍자음. */
+    private val longPressTouchListener = View.OnTouchListener { v, event ->
+        val view = v as? TextView
+        val tag = view?.tag?.toString()
+        if (view == null || tag == null || !tag.startsWith("ko:")) {
+            false
+        } else {
+            val key = tag.substringAfter("ko:")[0]
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    cancelLongPress()
+                    dismissLongPressPreview()
+                    longPressTriggered = false
+                    longPressCancelled = false
+                    longPressView = view
+                    view.isPressed = true
+                    val runnable = Runnable {
+                        if (longPressView === view && !longPressCancelled) {
+                            longPressTriggered = true
+                            performLongPressInput(view, key)
+                        }
+                    }
+                    longPressRunnable = runnable
+                    mainHandler.postDelayed(runnable, LONG_PRESS_MS)
+                    true
+                }
+
+                MotionEvent.ACTION_MOVE -> {
+                    if (longPressView === view && !longPressTriggered && !longPressCancelled) {
+                        val inside = event.x >= 0 && event.y >= 0 &&
+                            event.x <= view.width && event.y <= view.height
+                        if (!inside) {
+                            // 손가락이 키 밖으로 벗어나면 롱프레스 취소 (손 텐 때 입력 없음)
+                            longPressCancelled = true
+                            cancelLongPress()
+                            view.isPressed = false
+                        }
+                    }
+                    true
+                }
+
+                MotionEvent.ACTION_UP -> {
+                    val triggered = longPressTriggered
+                    val cancelled = longPressCancelled
+                    cancelLongPress()
+                    dismissLongPressPreview()
+                    view.isPressed = false
+                    clearLongPressState()
+                    // 롱프레스로 이미 쌍자음이 들어갔거나 취소된 경우 일반 자음을 중복 입력하지 않는다.
+                    if (!triggered && !cancelled) {
+                        onKeyViewClick(view, tag)
+                    }
+                    true
+                }
+
+                MotionEvent.ACTION_CANCEL -> {
+                    cancelLongPress()
+                    dismissLongPressPreview()
+                    view.isPressed = false
+                    clearLongPressState()
+                    true
+                }
+
+                else -> false
+            }
+        }
+    }
+
+    private fun cancelLongPress() {
+        longPressRunnable?.let { mainHandler.removeCallbacks(it) }
+        longPressRunnable = null
+    }
+
+    private fun clearLongPressState() {
+        longPressView = null
+        longPressTriggered = false
+        longPressCancelled = false
+    }
+
+    private fun performLongPressInput(view: TextView, key: Char) {
+        val jamo = HangulComposer.longPressJamo(key) ?: return
+        vibrateShort()
+        showLongPressPreview(view, jamo)
+        val step = composer.inputJamo(jamo)
+        applyComposerStep(step)
+        if (isShift) {
+            isShift = false
+            updateKeyLabels()
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // 롱프레스 피드백 (진동 + 미리보기 팝업)
+    // ---------------------------------------------------------------------
+
+    private fun vibrateShort() {
+        try {
+            val vibrator = getSystemService(Vibrator::class.java) ?: return
+            if (!vibrator.hasVibrator()) return
+            vibrator.vibrate(
+                VibrationEffect.createOneShot(LONG_PRESS_VIBRATE_MS, VibrationEffect.DEFAULT_AMPLITUDE)
+            )
+        } catch (_: Exception) {
+            // 진동 권한/하드웨어가 없어도 입력은 계속 진행한다.
+        }
+    }
+
+    private fun showLongPressPreview(anchor: TextView, jamo: Char) {
+        dismissLongPressPreview()
+        try {
+            val w = dp(54)
+            val h = dp(64)
+            val preview = TextView(this).apply {
+                text = jamo.toString()
+                setTextColor(Color.WHITE)
+                textSize = 24f
+                gravity = Gravity.CENTER
+                includeFontPadding = false
+                setBackgroundResource(R.drawable.key_preview_bg)
+            }
+            val popup = PopupWindow(preview, w, h, false).apply {
+                isOutsideTouchable = false
+                isTouchable = false
+                setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            }
+            val loc = IntArray(2)
+            anchor.getLocationOnScreen(loc)
+            val x = loc[0] + (anchor.width - w) / 2
+            val y = (loc[1] - h - dp(6)).coerceAtLeast(0)
+            popup.showAtLocation(anchor, Gravity.NO_GRAVITY, x, y)
+            longPressPreview = popup
+        } catch (_: Exception) {
+            // 팝업을 띄울 수 없는 환경이어도 키 입력은 정상 동작해야 한다.
+        }
+    }
+
+    private fun dismissLongPressPreview() {
+        try {
+            longPressPreview?.dismiss()
+        } catch (_: Exception) {
+        }
+        longPressPreview = null
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    // ---------------------------------------------------------------------
+    // 키 동작 (입력 중에는 오직 글자 입력만 — 검사/네트워크/예약 없음)
+    // ---------------------------------------------------------------------
+
     private fun onKeyViewClick(view: TextView, tag: String) {
         when {
             tag.startsWith("ko:") -> {
                 val key = tag.substringAfter("ko:")[0]
                 val jamo = HangulComposer.mapKeyToJamo(key, isShift) ?: return
-                cancelPendingAi()
                 val step = composer.inputJamo(jamo)
                 applyComposerStep(step)
                 if (isShift) {
@@ -205,14 +382,12 @@ class AiKoreanImeService : InputMethodService() {
             tag.startsWith("en:") -> {
                 val key = tag.substringAfter("en:")[0]
                 val ch = if (isShift) key.uppercaseChar() else key.lowercaseChar()
-                cancelPendingAi()
                 commitComposingIfAny()
                 currentInputConnection?.commitText(ch.toString(), 1)
                 if (isShift) {
                     isShift = false
                     updateKeyLabels()
                 }
-                scheduleAiCheck()
             }
 
             tag == "shift" -> {
@@ -243,10 +418,6 @@ class AiKoreanImeService : InputMethodService() {
         }
     }
 
-    // ---------------------------------------------------------------------
-    // 조합/입력 동작
-    // ---------------------------------------------------------------------
-
     private fun applyComposerStep(step: HangulComposer.Step) {
         val ic = currentInputConnection ?: return
         if (step.committed.isNotEmpty()) {
@@ -264,31 +435,20 @@ class AiKoreanImeService : InputMethodService() {
 
     private fun handleSpace() {
         val ic = currentInputConnection ?: return
-        cancelPendingAi()
         commitComposingIfAny()
-        val corrected = performOfflineWordCorrection(allowEnglish = isEnglishMode)
         ic.commitText(" ", 1)
-        if (!corrected && !isPrivateField && prefs.isAutoCorrectEnabled()) {
-            updateStatus(MSG_IDLE_WORD)
-        }
-        scheduleAiCheck()
     }
 
     private fun handlePunct(text: String) {
         if (text.isEmpty()) return
         val ic = currentInputConnection ?: return
-        cancelPendingAi()
         commitComposingIfAny()
-        performOfflineWordCorrection(allowEnglish = isEnglishMode)
         ic.commitText(text, 1)
-        scheduleAiCheck()
     }
 
     private fun handleEnter() {
         val ic = currentInputConnection ?: return
-        cancelPendingAi()
         commitComposingIfAny()
-        performOfflineWordCorrection(allowEnglish = isEnglishMode)
 
         val info = currentInputEditorInfo
         val imeOptions = info?.imeOptions ?: 0
@@ -304,7 +464,6 @@ class AiKoreanImeService : InputMethodService() {
 
     private fun handleBackspace() {
         val ic = currentInputConnection ?: return
-        cancelPendingAi()
         if (composer.hasContent()) {
             // 한글 조합 중이면 자모 단위로 삭제
             val step = composer.backspace()
@@ -318,33 +477,28 @@ class AiKoreanImeService : InputMethodService() {
     }
 
     private fun toggleLanguage() {
-        cancelPendingAi()
         commitComposingIfAny()
         isEnglishMode = !isEnglishMode
         isSymbolMode = false
         isShift = false
         updateKeyboardUi()
-        updateStatus(if (isEnglishMode) "영어 모드" else "한글 모드")
+        updateStatus(if (isEnglishMode) "영어 모드 · [문장 교정] 수동" else MSG_IDLE_MANUAL)
     }
 
     // ---------------------------------------------------------------------
-    // 1단계 오프라인 단어 교정 + 되돌리기
+    // 수동 [문장 교정]: 1단계 오프라인 → 2단계 Gemini + 되돌리기
     // ---------------------------------------------------------------------
 
-    private fun performOfflineWordCorrection(allowEnglish: Boolean): Boolean {
-        if (isPrivateField) return false
-        if (!prefs.isAutoCorrectEnabled()) return false
-        val ic = currentInputConnection ?: return false
-        val before = ic.getTextBeforeCursor(TEXT_WINDOW, 0)?.toString() ?: return false
-        if (before.isEmpty()) return false
-        val correction = corrector.findTrailingCorrection(before, allowEnglish) ?: return false
-        if (correction.original == correction.replacement) return false
-        applyReplacement(correction.replacedLength, correction.replacement, correction.original)
-        updateStatus("1단계: 단어 교정 완료 (${correction.original} → ${correction.replacement})")
-        return true
+    private fun invalidateCorrectionRequest() {
+        correctionRequestId++
     }
 
-    private fun applyReplacement(replacedLength: Int, replacement: String, original: String) {
+    private fun applyReplacement(
+        replacedLength: Int,
+        replacement: String,
+        original: String,
+        mergeIntoTopIfCorrectedIs: String? = null
+    ) {
         val ic = currentInputConnection ?: return
         ic.beginBatchEdit()
         if (replacedLength > 0) {
@@ -352,23 +506,31 @@ class AiKoreanImeService : InputMethodService() {
         }
         ic.commitText(replacement, 1)
         ic.endBatchEdit()
-        undoStack.push(UndoEntry(original, replacement))
+
+        val top = undoStack.peek()
+        if (mergeIntoTopIfCorrectedIs != null && top != null && top.corrected == mergeIntoTopIfCorrectedIs) {
+            // 1단계 교체 뒤 2단계 교체가 이어지면, 되돌리기 한 번으로 원래 문장까지 복구되게 합친다.
+            undoStack.pop()
+            undoStack.push(UndoEntry(original = top.original, corrected = replacement))
+        } else {
+            undoStack.push(UndoEntry(original, replacement))
+        }
         while (undoStack.size > MAX_UNDO) {
             undoStack.removeLast()
         }
     }
 
     private fun handleUndo() {
-        cancelPendingAi()
+        invalidateCorrectionRequest()
         val entry = undoStack.peek()
         if (entry == null) {
-            updateStatus("되돌릴 내용이 없어요")
+            updateStatus(MSG_UNDO_EMPTY)
             return
         }
         val ic = currentInputConnection ?: return
         val before = ic.getTextBeforeCursor(entry.corrected.length + 20, 0)?.toString() ?: ""
         if (entry.corrected.isEmpty() || !before.endsWith(entry.corrected)) {
-            updateStatus("되돌리기 불가: 커서 위치가 바뀌었어요")
+            updateStatus(MSG_UNDO_MOVED)
             return
         }
         ic.beginBatchEdit()
@@ -376,120 +538,89 @@ class AiKoreanImeService : InputMethodService() {
         ic.commitText(entry.original, 1)
         ic.endBatchEdit()
         undoStack.pop()
-        updateStatus("되돌리기 완료 (직전 수정 취소)")
+        updateStatus(MSG_UNDO_DONE)
     }
 
-    // ---------------------------------------------------------------------
-    // 2단계 Gemini 문맥 교정 오케스트레이션
-    // ---------------------------------------------------------------------
-
-    private fun cancelPendingAi() {
-        mainHandler.removeCallbacks(aiRunnable)
-        latestRequestId++
-    }
-
-    private fun scheduleAiCheck() {
-        mainHandler.removeCallbacks(aiRunnable)
-        if (isPrivateField) return
-        if (!prefs.isAutoCorrectEnabled()) return
-        mainHandler.postDelayed(aiRunnable, AI_DEBOUNCE_MS)
-    }
-
-    private fun triggerSentenceCorrection(auto: Boolean) {
-        mainHandler.removeCallbacks(aiRunnable)
+    /**
+     * [문장 교정] 버튼을 눌렀을 때만 호출된다.
+     * 1단계 오프라인 규칙 교정은 즉시 적용하고, API 키가 있으면 2단계 Gemini 문맥 교정을 이어서 보낸다.
+     * API 키 없음/실패 시에는 1단계 결과를 그대로 유지한다.
+     */
+    private fun triggerSentenceCorrection() {
         if (isPrivateField) {
-            if (!auto) updateStatus(MSG_PRIVATE)
+            updateStatus(MSG_PRIVATE)
             return
         }
         val ic = currentInputConnection ?: return
-        if (auto && !prefs.isAutoCorrectEnabled()) return
-
-        // 자동 트리거는 조합 중이 아닐 때(스페이스/문장부호 직후)만 동작한다.
-        // 수동 [문장 교정] 은 조합 중인 글자를 먼저 확정한다.
         if (composer.hasContent()) {
-            if (auto) return
             commitComposingIfAny()
         }
 
         val before = ic.getTextBeforeCursor(MAX_SENTENCE_WINDOW, 0)?.toString() ?: return
         val slice = extractSentence(before)
         if (slice == null) {
-            if (!auto) updateStatus("2단계: 교정할 문장이 없어요")
+            updateStatus(MSG_NOTHING)
             return
         }
+        val originalSentence = slice.full
         val originalTrimmed = slice.trimmed
-        val sentenceFull = slice.full
         val trailing = slice.trailing
 
-        if (auto) {
-            if (originalTrimmed.length < AUTO_MIN_LENGTH) return
-            if (!containsHangul(originalTrimmed)) return
-        } else if (originalTrimmed.isEmpty()) {
-            updateStatus("2단계: 교정할 문장이 없어요")
-            return
+        // --- 1단계: 오프라인 규칙 교정 (즉시 적용) ---
+        val offlineFixed = corrector.correctSentence(originalTrimmed, allowEnglishToHangul = isEnglishMode)
+        var stage1Applied = false
+        var sentenceAfterStage1 = originalSentence
+        if (offlineFixed != originalTrimmed) {
+            sentenceAfterStage1 = offlineFixed + trailing
+            applyReplacement(originalSentence.length, sentenceAfterStage1, originalSentence)
+            stage1Applied = true
         }
 
+        // --- API 키는 [문장 교정]을 누른 이 시점에만 읽는다 ---
         val apiKey = prefs.getApiKey()
         if (apiKey.isBlank()) {
-            // API 키가 없으면 1단계 오프라인 규칙 교정으로 폴백
-            applyOfflineSentenceFallback(sentenceFull, originalTrimmed, trailing, apiMissing = true)
+            updateStatus(if (stage1Applied) MSG_OFFLINE_NO_KEY else MSG_OFFLINE_NO_KEY_UNCHANGED)
             return
         }
 
-        val myId = ++latestRequestId
-        updateStatus(MSG_STAGE2_ANALYZING)
+        // --- 2단계: Gemini 문맥 교정 ---
+        val requestId = ++correctionRequestId
+        updateStatus(if (stage1Applied) MSG_STAGE2_AFTER_STAGE1 else MSG_STAGE2_ANALYZING)
+        val sentenceForAi = sentenceAfterStage1
+        val trimmedForAi = offlineFixed
+
         executor.execute {
-            val result = gemini.correctSentence(apiKey, originalTrimmed)
+            val result = gemini.correctSentence(apiKey, trimmedForAi)
             mainHandler.post {
-                // 입력이 이어져 요청이 무효화되었거나 민감 입력란으로 바뀌면 버린다.
-                if (myId != latestRequestId) return@post
+                if (requestId != correctionRequestId) return@post
                 if (isPrivateField) return@post
                 val conn = currentInputConnection ?: return@post
                 // 경쟁 상태 방지: 요청 시점의 커서 앞 문장이 그대로일 때만 치환한다.
                 val currentBefore =
-                    conn.getTextBeforeCursor(sentenceFull.length + 40, 0)?.toString() ?: ""
-                if (!currentBefore.endsWith(sentenceFull)) {
-                    updateStatus("2단계: 입력이 바뀌어 교정을 건너뜀")
+                    conn.getTextBeforeCursor(sentenceForAi.length + 40, 0)?.toString() ?: ""
+                if (!currentBefore.endsWith(sentenceForAi)) {
+                    updateStatus(MSG_INPUT_CHANGED)
                     return@post
                 }
                 if (result == null) {
-                    // 네트워크/HTTP 오류 -> 1단계 오프라인 규칙 교정으로 자동 폴백
-                    applyOfflineSentenceFallback(
-                        sentenceFull, originalTrimmed, trailing, apiMissing = false
-                    )
+                    // 네트워크/HTTP 오류 -> 1단계 오프라인 교정 결과 유지
+                    updateStatus(if (stage1Applied) MSG_STAGE2_FAIL_APPLIED else MSG_STAGE2_FAIL_KEPT)
                     return@post
                 }
                 val cleaned = result.trim()
-                if (cleaned.isEmpty() || cleaned == originalTrimmed) {
-                    updateStatus("2단계: AI 교정 완료 (수정할 내용 없음)")
+                if (cleaned.isEmpty() || cleaned == trimmedForAi) {
+                    updateStatus(MSG_AI_DONE_UNCHANGED)
                     return@post
                 }
                 val newFull = cleaned + trailing
-                applyReplacement(sentenceFull.length, newFull, sentenceFull)
-                updateStatus(MSG_STAGE2_DONE)
+                applyReplacement(
+                    sentenceForAi.length,
+                    newFull,
+                    originalSentence,
+                    mergeIntoTopIfCorrectedIs = if (stage1Applied) sentenceForAi else null
+                )
+                updateStatus(MSG_AI_DONE)
             }
-        }
-    }
-
-    private fun applyOfflineSentenceFallback(
-        sentenceFull: String,
-        originalTrimmed: String,
-        trailing: String,
-        apiMissing: Boolean
-    ) {
-        val offlineFixed = corrector.correctSentence(originalTrimmed)
-        if (offlineFixed != originalTrimmed) {
-            val newFull = offlineFixed + trailing
-            applyReplacement(sentenceFull.length, newFull, sentenceFull)
-            updateStatus(
-                if (apiMissing) "1단계: 오프라인 규칙 교정 완료 (API 키 없음)"
-                else "2단계 실패 → 1단계 오프라인 교정 적용"
-            )
-        } else {
-            updateStatus(
-                if (apiMissing) "1단계: 오프라인 교정 유지 (Gemini API 키 없음)"
-                else "2단계 실패 → 1단계 오프라인 교정 유지"
-            )
         }
     }
 
@@ -517,9 +648,6 @@ class AiKoreanImeService : InputMethodService() {
         val trailing = leading.substring(trimmedLen)
         return SentenceSlice(leading, trimmed, trailing)
     }
-
-    private fun containsHangul(text: String): Boolean =
-        text.any { it.code in 0xAC00..0xD7A3 || it.code in 0x3131..0x3163 }
 
     // ---------------------------------------------------------------------
     // UI
@@ -552,9 +680,7 @@ class AiKoreanImeService : InputMethodService() {
 
     private fun idleStatus(): String = when {
         isPrivateField -> MSG_PRIVATE
-        !prefs.isAutoCorrectEnabled() -> "자동 교정 꺼짐 (설정에서 켤 수 있어요)"
-        prefs.hasApiKey() -> "1단계 준비됨 · 2단계 Gemini 준비됨"
-        else -> "1단계 준비됨 · 단어 단위 오프라인 교정"
+        else -> MSG_IDLE_MANUAL
     }
 
     private fun isSensitiveInputType(inputType: Int): Boolean {
@@ -582,18 +708,28 @@ class AiKoreanImeService : InputMethodService() {
     }
 
     companion object {
-        private const val AI_DEBOUNCE_MS = 600L
-        private const val AUTO_MIN_LENGTH = 6
         private const val MAX_SENTENCE_WINDOW = 400
         private const val MAX_SENTENCE_LENGTH = 240
-        private const val TEXT_WINDOW = 300
         private const val MAX_UNDO = 30
         private const val BACKSPACE_LONG_PRESS_MS = 320L
         private const val BACKSPACE_REPEAT_MS = 55L
+        private const val LONG_PRESS_MS = 270L
+        private const val LONG_PRESS_VIBRATE_MS = 12L
 
-        private const val MSG_PRIVATE = "🔒 보안 입력란: 자동 교정·AI 전송 중지"
-        private const val MSG_IDLE_WORD = "1단계: 오타 없음"
-        private const val MSG_STAGE2_ANALYZING = "2단계: 문맥 분석 중..."
-        private const val MSG_STAGE2_DONE = "2단계: AI 교정 완료"
+        private const val MSG_IDLE_MANUAL = "수동 모드 · [문장 교정]을 누르세요"
+        private const val MSG_PRIVATE = "🔒 보안 입력란: 문장 교정·AI 전송 꺼짐"
+        private const val MSG_NOTHING = "교정할 문장이 없어요"
+        private const val MSG_STAGE2_ANALYZING = "2단계 문맥 분석 중..."
+        private const val MSG_STAGE2_AFTER_STAGE1 = "1단계 교정 적용 / 2단계 문맥 분석 중..."
+        private const val MSG_AI_DONE = "AI 문맥 교정 완료"
+        private const val MSG_AI_DONE_UNCHANGED = "AI 문맥 교정 완료 (수정할 내용 없음)"
+        private const val MSG_OFFLINE_NO_KEY = "오프라인 교정 완료 (API 키 없음)"
+        private const val MSG_OFFLINE_NO_KEY_UNCHANGED = "오프라인 교정 완료 (수정할 내용 없음 · API 키 없음)"
+        private const val MSG_STAGE2_FAIL_APPLIED = "2단계 실패 → 1단계 오프라인 교정 적용"
+        private const val MSG_STAGE2_FAIL_KEPT = "2단계 실패 → 1단계 오프라인 교정 유지"
+        private const val MSG_INPUT_CHANGED = "입력이 바뀌어 교정을 건너뜀"
+        private const val MSG_UNDO_EMPTY = "되돌릴 내용이 없어요"
+        private const val MSG_UNDO_MOVED = "되돌리기 불가: 커서 위치가 바뀌었어요"
+        private const val MSG_UNDO_DONE = "되돌리기 완료 (교정 전 문장 복구)"
     }
 }

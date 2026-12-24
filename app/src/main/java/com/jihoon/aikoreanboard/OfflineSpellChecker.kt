@@ -93,8 +93,8 @@ class OfflineSpellChecker(
         return null
     }
 
-    /** 문장 전체에 기본 사전 + 사용자 단어장 + 자모 합치기를 적용한다 (2단계 실패 시 오프라인 폴백 / API 키 없을 때). */
-    fun correctSentence(sentence: String): String {
+    /** 문장 전체에 기본 사전 + 사용자 단어장 + 자모 합치기를 적용한다 ([문장 교정] 1단계 / API 키 없을 때). */
+    fun correctSentence(sentence: String, allowEnglishToHangul: Boolean = false): String {
         var result = sentence
         val rules = allRules().sortedByDescending { it.first.length }
         for ((wrong, right) in rules) {
@@ -109,7 +109,7 @@ class OfflineSpellChecker(
         for (m in tokenRegex.findAll(result)) {
             sb.append(result, last, m.range.first)
             val token = m.value
-            val fixed = correctWord(token, allowEnglishToHangul = false) ?: token
+            val fixed = correctWord(token, allowEnglishToHangul = allowEnglishToHangul) ?: token
             sb.append(fixed)
             last = m.range.last + 1
         }

@@ -24,7 +24,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
             android:layout_marginBottom="14dp"
-            android:text="1단계 오프라인 오타 교정 + 2단계 Gemini 문맥 교정"
+            android:text="수동 [문장 교정] 전용 · 1단계 오프라인 규칙 + 2단계 Gemini 문맥 교정"
             android:textColor="@color/muted_text"
             android:textSize="13sp" />
 
@@ -156,7 +156,7 @@
                 android:textSize="13sp" />
         </LinearLayout>
 
-        <!-- 3. 자동 교정 ON/OFF -->
+        <!-- 3. 교정 방식 (수동 [문장 교정] 전용) -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -168,19 +168,19 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="3. 자동 교정"
+                android:text="3. 교정 방식 — 수동 [문장 교정] 전용 모드"
                 android:textColor="@color/primary_dark"
                 android:textSize="16sp"
                 android:textStyle="bold" />
 
-            <CheckBox
-                android:id="@+id/cbAutoCorrect"
+            <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
-                android:text="자동 교정 사용 (1단계 단어 교정 + 2단계 AI 문장 교정)"
-                android:textColor="@color/key_text"
-                android:textSize="14sp" />
+                android:lineSpacingExtra="3dp"
+                android:text="타자를 치는 중에는 오타 검사·AI 호출을 전혀 하지 않아 입력이 즉시 반영됩니다. 키보드 상단의 [문장 교정]을 누를 때만 커서 앞 문장을 1단계 오프라인 규칙 → 2단계 Gemini 문맥으로 교정하고, [되돌리기]로 교정 전 문장을 복구할 수 있습니다.\n\nㄱ/ㄷ/ㅂ/ㅅ/ㅈ 키를 270ms 이상 길게 누르면 ㄲ/ㄸ/ㅃ/ㅆ/ㅉ, ㅐ/ㅔ 키를 길게 누르면 ㅒ/ㅖ가 입력됩니다."
+                android:textColor="@color/muted_text"
+                android:textSize="12sp" />
         </LinearLayout>
 
         <!-- 4. 내 단어장 -->
@@ -205,7 +205,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
-                android:text="자주 틀리는 '오타 → 수정어'를 직접 등록하세요. 스페이스·문장부호를 누를 때 즉시 바뀝니다. 기본 오타 사전과 같은 오타를 등록하면 내 단어장이 우선 적용됩니다."
+                android:text="자주 틀리는 '오타 → 수정어'를 직접 등록하세요. [문장 교정]을 누를 때 적용됩니다. 기본 오타 사전과 같은 오타를 등록하면 내 단어장이 우선 적용됩니다."
                 android:textColor="@color/muted_text"
                 android:textSize="12sp" />
 

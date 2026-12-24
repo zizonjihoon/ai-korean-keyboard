@@ -1,14 +1,23 @@
-# ⌨️ AI 한글 키보드 (AI Korean Keyboard)
+# ⌨️ AI 한글 키보드 (AI Korean Keyboard) · v1.1
 
-갤럭시(Android)용 **실시간 2단계 한글 오타 교정 키보드**입니다.
+갤럭시(Android)용 **수동 [문장 교정] 2단계 한글 오타 교정 키보드**입니다.
 PC 없이 **핸드폰 브라우저만으로** GitHub Actions에서 디버그 APK를 내려받아 바로 설치할 수 있습니다.
 
-- **1단계 (오프라인, 즉시)** — 스페이스·문장부호·엔터를 누를 때 단어/구문 오타·맞춤법·띄어쓰기를 규칙 기반으로 즉시 교정
-- **2단계 (Gemini, 600ms 멈추면)** — 커서 앞 문장을 `gemini-2.0-flash`로 보내 문맥에 맞게 한 번 더 교정
-- 자모 분리 합치기(`ㅂㅏㅂ` → `밥`), 한영 전환 실수 변환(`dkssud` → `안녕`), 두벌식/영문 QWERTY/숫자·기호 자판, 되돌리기, 내 단어장
+- **입력 중 자동 검사 없음** — 타자·스페이스·문장부호·엔터를 눌러도 오타 검사·정규식·Gemini 호출·debounce 예약을 전혀 하지 않고 글자 입력만 즉시 처리합니다.
+- **1단계 (오프라인, 즉시)** — 상단 **[문장 교정]**을 누르면 커서 앞 문장을 규칙 기반으로 먼저 교정해 바로 적용
+- **2단계 (Gemini, 선택)** — API 키가 있으면 1단계 결과를 `gemini-2.0-flash`로 문맥 교정. 키가 없거나 실패하면 1단계 결과를 유지
+- **쌍자음 롱프레스** — ㄱ/ㄷ/ㅂ/ㅅ/ㅈ, ㅐ/ㅔ 키를 270ms 이상 길게 누르면 **ㄲ/ㄸ/ㅃ/ㅆ/ㅉ, ㅒ/ㅖ** (12ms 진동 + 키 위 미리보기 팝업)
+- 자모 분리 합치기(`ㅂㅏㅂ` → `밥`), 한영 전환 실수 변환(`dkssud` → `안녕`, 영어 모드에서 [문장 교정]), 두벌식/영문 QWERTY/숫자·기호 자판, 되돌리기, 내 단어장
 
 - 저장소: <https://github.com/zizonjihoon/ai-korean-keyboard>
 - Actions: <https://github.com/zizonjihoon/ai-korean-keyboard/actions>
+
+### v1.1 변경사항 (versionCode 2)
+
+- 입력 중 자동 교정(1단계 단어 교정 + 2단계 debounce AI 호출) **완전 제거** → **[문장 교정] 버튼 수동 검사** 방식으로 변경
+- 설정 화면의 `자동 교정 ON/OFF` 항목 제거 → `수동 [문장 교정] 전용 모드` 안내로 교체
+- 자음 ㄱ/ㄷ/ㅂ/ㅅ/ㅈ, ㅐ/ㅔ **길게 누르기 → 쌍자음·ㅒ/ㅖ 입력** (진동 + 미리보기 팝업, 중복 입력 방지)
+- `applicationId`(`com.jihoon.aikoreanboard`)·디버그 서명 유지 → 기존 v1.0 위에 덮어쓰기 업데이트 가능
 
 ---
 
@@ -34,20 +43,21 @@ PC 없이 **핸드폰 브라우저만으로** GitHub Actions에서 디버그 APK
 ## 🔑 3. Gemini API 키 넣기 (2단계 AI 교정, 선택)
 
 1. 앱 설정의 **2. Gemini API 키** 칸에 키를 붙여넣고 **[API 키 저장]**.
-2. 키가 비어 있어도 **1단계 오프라인 교정은 그대로 동작**하고, 크래시 없이 오프라인 규칙으로 대체됩니다.
-3. 키는 이 기기의 앱 내부 저장소(SharedPreferences)에만 저장되며, 2단계 문장 교정 때 Google Gemini API로만 전송됩니다.
+2. 키가 비어 있어도 **[문장 교정] 버튼의 1단계 오프라인 교정은 그대로 동작**하고, 크래시 없이 오프라인 규칙으로 대체됩니다.
+3. 키는 이 기기의 앱 내부 저장소(SharedPreferences)에만 저장되며, [문장 교정]을 누를 때만 Google Gemini API로 전송됩니다.
 
 ## 💡 4. 사용법
 
-- 키보드 상단 **상태 바**: `1단계: 단어 교정 완료` / `2단계: 문맥 분석 중...` / `2단계: AI 교정 완료` 등 현재 상태 표시
-- **[되돌리기]**: 직전 AI(또는 단어) 수정 전 원래 문장으로 복구
-- **[문장 교정]**: 자동을 기다리지 않고 지금 바로 커서 앞 문장을 교정
-- **한/영**: 한글 두벌식 ↔ 영문 QWERTY (영문에서 `dkssud` 처럼 치고 스페이스를 누르면 `안녕`으로 변환)
+- 키보드 상단 **상태 바**: 대기 시 `수동 모드 · [문장 교정]을 누르세요` → 누르면 `1단계 교정 적용 / 2단계 문맥 분석 중...` → `AI 문맥 교정 완료` / `오프라인 교정 완료 (API 키 없음)`
+- **[문장 교정]**: 현재 커서 앞 문장을 지금 바로 검사·교정 (1단계 오프라인 → 2단계 Gemini 문맥 교정). 입력 중에는 아무 검사도 하지 않습니다
+- **[되돌리기]**: 직전 교정(1단계+2단계가 이어져도 한 번에) 전 원래 문장으로 복구
+- **길게 누르기(롱프레스, 270ms)**: ㄱ→ㄲ, ㄷ→ㄸ, ㅂ→ㅃ, ㅅ→ㅆ, ㅈ→ㅉ, ㅐ→ㅒ, ㅔ→ㅖ — 짧은 진동과 미리보기 팝업이 뜨고, 손을 떼도 일반 자음이 중복 입력되지 않습니다
+- **한/영**: 한글 두벌식 ↔ 영문 QWERTY (영문 모드에서 `dkssud`처럼 치고 [문장 교정]을 누르면 `안녕`으로 변환)
 - **⇧ Shift**: ㄲ/ㄸ/ㅃ/ㅆ/ㅉ/ㅒ/ㅖ
 - **123**: 숫자/기호 자판, **ABC**로 글자 자판 복귀
 - **⌫ 백스페이스**: 한글 조합 중이면 자모 단위로 삭제, 길게 누르면 연속 삭제
 - **↵ 엔터**: 입력창의 editor action(검색/전송 등) 처리, 없으면 줄바꿈
-- 🔒 **비밀번호/PIN/숫자 입력란**에서는 자동 교정과 AI 전송이 자동으로 멈춥니다.
+- 🔒 **비밀번호/PIN/숫자 입력란**에서는 문장 교정과 AI 전송이 자동으로 막힙니다.
 
 ## 📚 5. 기본 오타 사전 (15개)
 
@@ -79,7 +89,7 @@ PC 없이 **핸드폰 브라우저만으로** GitHub Actions에서 디버그 APK
 ## 🔒 개인정보 · 보안
 
 - 1단계 교정은 전부 기기 안에서 오프라인으로 처리됩니다.
-- 2단계만 사용자가 저장한 Gemini API 키로 Google `generativelanguage.googleapis.com` (`gemini-2.0-flash`)에 커서 앞 문장만 전송합니다.
+- 2단계는 **[문장 교정]을 눌렀고 API 키가 저장되어 있을 때만** Google `generativelanguage.googleapis.com` (`gemini-2.0-flash`)에 커서 앞 문장을 전송합니다.
 - 비밀번호/PIN/숫자/전화번호 입력란에서는 2단계 전송과 교정을 하지 않습니다.
 - API 키는 앱 내부 SharedPreferences에 저장되며, APK를 남에게 공유할 때는 키가 들어 있는지 확인하세요.
 
@@ -87,11 +97,11 @@ PC 없이 **핸드폰 브라우저만으로** GitHub Actions에서 디버그 APK
 
 ```
 app/src/main/java/com/jihoon/aikoreanboard/
-  HangulComposer.kt          두벌식 오토마타, 자모 합치기, 영한 변환
+  HangulComposer.kt          두벌식 오토마타, 자모 합치기, 영한 변환, 롱프레스 쌍자음 매핑
   OfflineSpellChecker.kt     1단계 오프라인 교정 (기본 15개 + 구문 + 내 단어장)
-  GeminiCorrectionClient.kt  2단계 Gemini REST 호출 (실패 시 null → 오프라인 폴백)
-  KeyboardPrefs.kt           API 키 / 내 단어장(JSON) / 자동 교정 ON-OFF
-  AiKoreanImeService.kt      InputMethodService 핵심 (상태 바, debounce, 되돌리기, 키 입력)
+  GeminiCorrectionClient.kt  2단계 Gemini REST 호출 (실패 시 null → 오프라인 유지)
+  KeyboardPrefs.kt           API 키 / 내 단어장(JSON) — [문장 교정] 누를 때만 읽음
+  AiKoreanImeService.kt      InputMethodService 핵심 (수동 [문장 교정], 롱프레스, 되돌리기, 키 입력)
   SettingsActivity.kt        설정 화면
 .github/workflows/build-apk.yml   GitHub Actions 디버그 APK 빌드
 ```
@@ -102,11 +112,11 @@ app/src/main/java/com/jihoon/aikoreanboard/
 
 ### 테스트
 
-- `HangulComposerTest` — 두벌식 조합(`dkssud`→`안녕`), 겹받침 분리, 자모 단위 백스페이스, 자모 합치기(`ㅂㅏㅂ`→`밥`), 영타 변환
+- `HangulComposerTest` — 두벌식 조합(`dkssud`→`안녕`), 겹받침 분리, 자모 단위 백스페이스, 자모 합치기(`ㅂㅏㅂ`→`밥`), 영타 변환, 롱프레스 쌍자음 매핑
 - `OfflineSpellCheckerTest` — 기본 15개 규칙, 구문 매칭, 어절 경계, 내 단어장 우선, 영타→한글, 문장 교정
 
 ## ⚠️ 알려진 제한
 
 - 디버그 서명 APK입니다(정식 배포 전에는 release 키 필요).
-- Gemini 무료 키는 분당 요청 수 제한이 있어, 아주 빠르게 여러 문장을 보내면 `2단계 실패 → 1단계 오프라인 교정 유지`로 표시될 수 있습니다.
+- Gemini 무료 키는 분당 요청 수 제한이 있어, 아주 빠르게 여러 번 [문장 교정]을 누르면 `2단계 실패 → 1단계 오프라인 교정 적용/유지`로 표시될 수 있습니다.
 - `gemini-2.0-flash` 모델이 Google API에서 종료/변경되면 `GeminiCorrectionClient.ENDPOINT`만 고치면 됩니다.

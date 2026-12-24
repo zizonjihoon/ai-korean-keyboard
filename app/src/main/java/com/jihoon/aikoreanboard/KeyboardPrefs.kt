@@ -9,7 +9,8 @@ import org.json.JSONObject
  * 키보드 설정 저장소 (SharedPreferences).
  * - Gemini API 키
  * - 내 단어장(오타 -> 수정어) : JSON 배열 문자열로 저장
- * - 자동 교정 ON/OFF
+ *
+ * 입력 중에는 읽지 않고, [문장 교정] 버튼을 누른 시점에만 읽는다.
  */
 class KeyboardPrefs(context: Context) {
 
@@ -28,13 +29,6 @@ class KeyboardPrefs(context: Context) {
     }
 
     fun hasApiKey(): Boolean = getApiKey().isNotEmpty()
-
-    // ---------- 자동 교정 ON/OFF ----------
-    fun isAutoCorrectEnabled(): Boolean = prefs.getBoolean(KEY_AUTO, true)
-
-    fun setAutoCorrectEnabled(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_AUTO, enabled).apply()
-    }
 
     // ---------- 내 단어장 ----------
     /** 등록 순서를 유지한 '오타 -> 수정어' 목록. */
@@ -86,6 +80,5 @@ class KeyboardPrefs(context: Context) {
         private const val PREFS_NAME = "ai_korean_keyboard_prefs"
         private const val KEY_API = "gemini_api_key"
         private const val KEY_MY_WORDS = "my_words_json"
-        private const val KEY_AUTO = "auto_correct_enabled"
     }
 }

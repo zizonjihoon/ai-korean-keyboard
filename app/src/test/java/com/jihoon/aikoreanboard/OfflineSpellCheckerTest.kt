@@ -89,4 +89,14 @@ class OfflineSpellCheckerTest {
         assertEquals("밥 먹었어", checker.correctSentence("ㅂㅏㅂ 먹었어"))
         assertEquals("안녕하세요 반가워요", checker.correctSentence("안녕하세요 반가워요"))
     }
+
+    @Test
+    fun correctSentence_convertsEnglishKeystrokesOnlyWhenAllowed() {
+        // [문장 교정]을 영어 모드에서 누르면 영타 -> 한글 변환을 적용한다.
+        assertEquals("안녕", checker.correctSentence("dkssud", allowEnglishToHangul = true))
+        // 기본값은 꿄다.
+        assertEquals("dkssud", checker.correctSentence("dkssud"))
+        // 실제 영단어는 그대로 둔다.
+        assertEquals("hello", checker.correctSentence("hello", allowEnglishToHangul = true))
+    }
 }

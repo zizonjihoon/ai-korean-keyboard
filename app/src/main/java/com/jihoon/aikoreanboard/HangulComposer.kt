@@ -242,6 +242,19 @@ class HangulComposer {
             return KEY_LOWER[lower]
         }
 
+        /**
+         * 롱프레스(길게 누르기)로 입력할 쌍자음/겹모음.
+         * ㄱ/ㄷ/ㅂ/ㅅ/ㅈ -> ㄲ/ㄸ/ㅃ/ㅆ/ㅉ, ㅐ/ㅔ -> ㅒ/ㅖ.
+         * 지원하지 않는 키는 null.
+         */
+        private val KEY_LONG_PRESS: Map<Char, Char> = mapOf(
+            'r' to 'ㄲ', 'e' to 'ㄸ', 'q' to 'ㅃ', 't' to 'ㅆ', 'w' to 'ㅉ',
+            'o' to 'ㅒ', 'p' to 'ㅖ'
+        )
+
+        /** QWERTY 키(예: 'r')를 길게 눌렀을 때 입력할 쌍자음/겹모음. 예: 'r' -> 'ㄲ', 'o' -> 'ㅒ' */
+        fun longPressJamo(key: Char): Char? = KEY_LONG_PRESS[key.lowercaseChar()]
+
         fun isConsonant(c: Char): Boolean = CHO_STR.indexOf(c) >= 0
 
         fun isVowel(c: Char): Boolean = JUNG_STR.indexOf(c) >= 0

@@ -75,6 +75,32 @@ class HangulComposerTest {
     }
 
     @Test
+    fun longPressJamo_mapsConsonantsAndVowels() {
+        assertEquals('ㄲ', HangulComposer.longPressJamo('r')) // ㄱ
+        assertEquals('ㄸ', HangulComposer.longPressJamo('e')) // ㄷ
+        assertEquals('ㅃ', HangulComposer.longPressJamo('q')) // ㅂ
+        assertEquals('ㅆ', HangulComposer.longPressJamo('t')) // ㅅ
+        assertEquals('ㅉ', HangulComposer.longPressJamo('w')) // ㅈ
+        assertEquals('ㅒ', HangulComposer.longPressJamo('o')) // ㅐ
+        assertEquals('ㅖ', HangulComposer.longPressJamo('p')) // ㅔ
+        // 모음·기타 자음은 롱프레스 대상이 아니다.
+        assertNull(HangulComposer.longPressJamo('k'))
+        assertNull(HangulComposer.longPressJamo('d'))
+        assertNull(HangulComposer.longPressJamo('h'))
+        // 대문자 키 문자도 동일하게 매핑된다.
+        assertEquals('ㄲ', HangulComposer.longPressJamo('R'))
+    }
+
+    @Test
+    fun longPressJamo_composesIntoSyllableWithSetComposingTextFlow() {
+        val composer = HangulComposer()
+        val doubleCho = HangulComposer.longPressJamo('r')!!
+        assertEquals("ㄲ", composer.inputJamo(doubleCho).composing)
+        assertEquals("까", composer.inputJamo('ㅏ').composing)
+        assertEquals("깐", composer.inputJamo('ㄴ').composing)
+    }
+
+    @Test
     fun mergeJamoText_combinesSeparatedJamo() {
         assertEquals("밥", HangulComposer.mergeJamoText("ㅂㅏㅂ"))
         assertEquals("한글", HangulComposer.mergeJamoText("ㅎㅏㄴㄱㅡㄹ"))

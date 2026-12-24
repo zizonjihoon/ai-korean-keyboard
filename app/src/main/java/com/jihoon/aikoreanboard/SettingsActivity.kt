@@ -10,7 +10,6 @@ import android.view.Gravity
 import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
-import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -21,7 +20,7 @@ import android.widget.Toast
  *
  * - 키보드 활성화 / 키보드 선택 바로가기
  * - Gemini API 키 저장 / 삭제
- * - 자동 교정 ON/OFF
+ * - 교정 방식 안내 (수동 [문장 교정] 전용 모드)
  * - 내 단어장(오타 -> 수정어) 직접 등록 / 삭제 (SharedPreferences JSON 저장)
  */
 class SettingsActivity : Activity() {
@@ -37,8 +36,6 @@ class SettingsActivity : Activity() {
     private lateinit var btnSaveKey: Button
     private lateinit var btnClearKey: Button
     private lateinit var tvKeyStatus: TextView
-
-    private lateinit var cbAutoCorrect: CheckBox
 
     private lateinit var tvWordCount: TextView
     private lateinit var etWrong: EditText
@@ -62,8 +59,6 @@ class SettingsActivity : Activity() {
         btnSaveKey = findViewById(R.id.btnSaveKey)
         btnClearKey = findViewById(R.id.btnClearKey)
         tvKeyStatus = findViewById(R.id.tvKeyStatus)
-
-        cbAutoCorrect = findViewById(R.id.cbAutoCorrect)
 
         tvWordCount = findViewById(R.id.tvWordCount)
         etWrong = findViewById(R.id.etWrong)
@@ -96,17 +91,6 @@ class SettingsActivity : Activity() {
         refreshKeyStatus()
         btnSaveKey.setOnClickListener { saveApiKey() }
         btnClearKey.setOnClickListener { clearApiKey() }
-
-        // --- 자동 교정 ON/OFF ---
-        cbAutoCorrect.isChecked = prefs.isAutoCorrectEnabled()
-        cbAutoCorrect.setOnCheckedChangeListener { _, isChecked ->
-            prefs.setAutoCorrectEnabled(isChecked)
-            Toast.makeText(
-                this,
-                if (isChecked) "자동 교정을 켰어요" else "자동 교정을 껐어요",
-                Toast.LENGTH_SHORT
-            ).show()
-        }
 
         // --- 내 단어장 ---
         btnAddWord.setOnClickListener { addWord() }
@@ -142,13 +126,13 @@ class SettingsActivity : Activity() {
         prefs.clearApiKey()
         etApiKey.setText("")
         refreshKeyStatus()
-        Toast.makeText(this, "저장된 API 키를 삭제했어요 (1단계 오프라인 교정은 계속 동작)", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "저장된 API 키를 삭제했어요 ([문장 교정]은 1단계 오프라인 교정만 동작)", Toast.LENGTH_SHORT).show()
     }
 
     private fun refreshKeyStatus() {
         val key = prefs.getApiKey()
         if (key.isEmpty()) {
-            tvKeyStatus.text = "⚠ Gemini API 키가 비어 있어요. 1단계 오프라인 교정만 동작합니다."
+            tvKeyStatus.text = "⚠ Gemini API 키가 비어 있어요. [문장 교정]은 1단계 오프라인 교정만 동작합니다."
             tvKeyStatus.setTextColor(Color.parseColor("#EF6C00"))
         } else {
             val tail = if (key.length >= 4) key.takeLast(4) else "****"

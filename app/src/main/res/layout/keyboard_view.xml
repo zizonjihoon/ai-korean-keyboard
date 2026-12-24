@@ -24,7 +24,7 @@
             android:layout_weight="1"
             android:ellipsize="end"
             android:singleLine="true"
-            android:text="1단계 준비됨 · 단어 단위 오프라인 교정"
+            android:text="수동 모드 · [문장 교정]을 누르세요"
             android:textColor="@color/status_text"
             android:textSize="12sp" />
 
