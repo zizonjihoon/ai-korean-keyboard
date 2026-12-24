@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AI 한글 키보드</string>
+    <string name="ime_name">AI 한글 키보드</string>
+    <string name="subtype_korean">한국어</string>
+</resources>

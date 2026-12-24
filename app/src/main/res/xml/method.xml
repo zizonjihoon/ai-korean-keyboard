@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<input-method xmlns:android="http://schemas.android.com/apk/res/android"
+    android:defaultShowSettings="true"
+    android:icon="@drawable/ic_launcher"
+    android:isDefault="false"
+    android:settingsActivity="com.jihoon.aikoreanboard.SettingsActivity">
+    <subtype
+        android:imeSubtypeLocale="ko_KR"
+        android:imeSubtypeMode="keyboard"
+        android:label="@string/subtype_korean" />
+</input-method>

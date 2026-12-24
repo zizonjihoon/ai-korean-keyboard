@@ -1,0 +1,221 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/panelEnglish"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:visibility="gone"
+    android:orientation="vertical"
+    android:paddingTop="3dp"
+    android:paddingBottom="3dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="50dp"
+        android:orientation="horizontal"
+        android:paddingLeft="2dp"
+        android:paddingRight="2dp">
+    <TextView
+        android:id="@+id/en_q"
+        style="@style/KeyBase"
+        android:tag="en:q"
+        android:text="q" />
+    <TextView
+        android:id="@+id/en_w"
+        style="@style/KeyBase"
+        android:tag="en:w"
+        android:text="w" />
+    <TextView
+        android:id="@+id/en_e"
+        style="@style/KeyBase"
+        android:tag="en:e"
+        android:text="e" />
+    <TextView
+        android:id="@+id/en_r"
+        style="@style/KeyBase"
+        android:tag="en:r"
+        android:text="r" />
+    <TextView
+        android:id="@+id/en_t"
+        style="@style/KeyBase"
+        android:tag="en:t"
+        android:text="t" />
+    <TextView
+        android:id="@+id/en_y"
+        style="@style/KeyBase"
+        android:tag="en:y"
+        android:text="y" />
+    <TextView
+        android:id="@+id/en_u"
+        style="@style/KeyBase"
+        android:tag="en:u"
+        android:text="u" />
+    <TextView
+        android:id="@+id/en_i"
+        style="@style/KeyBase"
+        android:tag="en:i"
+        android:text="i" />
+    <TextView
+        android:id="@+id/en_o"
+        style="@style/KeyBase"
+        android:tag="en:o"
+        android:text="o" />
+    <TextView
+        android:id="@+id/en_p"
+        style="@style/KeyBase"
+        android:tag="en:p"
+        android:text="p" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="50dp"
+        android:orientation="horizontal"
+        android:paddingLeft="2dp"
+        android:paddingRight="2dp">
+    <TextView
+        android:id="@+id/en_a"
+        style="@style/KeyBase"
+        android:tag="en:a"
+        android:text="a" />
+    <TextView
+        android:id="@+id/en_s"
+        style="@style/KeyBase"
+        android:tag="en:s"
+        android:text="s" />
+    <TextView
+        android:id="@+id/en_d"
+        style="@style/KeyBase"
+        android:tag="en:d"
+        android:text="d" />
+    <TextView
+        android:id="@+id/en_f"
+        style="@style/KeyBase"
+        android:tag="en:f"
+        android:text="f" />
+    <TextView
+        android:id="@+id/en_g"
+        style="@style/KeyBase"
+        android:tag="en:g"
+        android:text="g" />
+    <TextView
+        android:id="@+id/en_h"
+        style="@style/KeyBase"
+        android:tag="en:h"
+        android:text="h" />
+    <TextView
+        android:id="@+id/en_j"
+        style="@style/KeyBase"
+        android:tag="en:j"
+        android:text="j" />
+    <TextView
+        android:id="@+id/en_k"
+        style="@style/KeyBase"
+        android:tag="en:k"
+        android:text="k" />
+    <TextView
+        android:id="@+id/en_l"
+        style="@style/KeyBase"
+        android:tag="en:l"
+        android:text="l" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="50dp"
+        android:orientation="horizontal"
+        android:paddingLeft="2dp"
+        android:paddingRight="2dp">
+    <TextView
+        android:id="@+id/en_shift"
+        style="@style/KeySpecial"
+        android:layout_weight="1.4"
+        android:tag="shift"
+        android:text="⇧" />
+    <TextView
+        android:id="@+id/en_z"
+        style="@style/KeyBase"
+        android:tag="en:z"
+        android:text="z" />
+    <TextView
+        android:id="@+id/en_x"
+        style="@style/KeyBase"
+        android:tag="en:x"
+        android:text="x" />
+    <TextView
+        android:id="@+id/en_c"
+        style="@style/KeyBase"
+        android:tag="en:c"
+        android:text="c" />
+    <TextView
+        android:id="@+id/en_v"
+        style="@style/KeyBase"
+        android:tag="en:v"
+        android:text="v" />
+    <TextView
+        android:id="@+id/en_b"
+        style="@style/KeyBase"
+        android:tag="en:b"
+        android:text="b" />
+    <TextView
+        android:id="@+id/en_n"
+        style="@style/KeyBase"
+        android:tag="en:n"
+        android:text="n" />
+    <TextView
+        android:id="@+id/en_m"
+        style="@style/KeyBase"
+        android:tag="en:m"
+        android:text="m" />
+    <TextView
+        android:id="@+id/en_backspace"
+        style="@style/KeySpecial"
+        android:layout_weight="1.4"
+        android:tag="backspace"
+        android:text="⌫" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="50dp"
+        android:orientation="horizontal"
+        android:paddingLeft="2dp"
+        android:paddingRight="2dp">
+    <TextView
+        android:id="@+id/en_mode_num"
+        style="@style/KeySpecial"
+        android:layout_weight="1.2"
+        android:tag="mode_num"
+        android:text="123" />
+    <TextView
+        android:id="@+id/en_lang"
+        style="@style/KeySpecial"
+        android:layout_weight="1.2"
+        android:tag="lang"
+        android:text="한/영" />
+    <TextView
+        android:id="@+id/en_comma"
+        style="@style/KeyBase"
+        android:layout_weight="0.8"
+        android:tag="punct"
+        android:text="," />
+    <TextView
+        android:id="@+id/en_space"
+        style="@style/KeyBase"
+        android:layout_weight="3"
+        android:tag="space"
+        android:text=" " />
+    <TextView
+        android:id="@+id/en_period"
+        style="@style/KeyBase"
+        android:layout_weight="0.8"
+        android:tag="punct"
+        android:text="." />
+    <TextView
+        android:id="@+id/en_enter"
+        style="@style/KeyAccent"
+        android:layout_weight="1.4"
+        android:tag="enter"
+        android:text="↵" />
+    </LinearLayout>
+
+</LinearLayout>

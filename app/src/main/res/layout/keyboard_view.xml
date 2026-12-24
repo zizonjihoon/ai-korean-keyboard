@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/keyboardRoot"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/keyboard_bg"
+    android:orientation="vertical">
+
+    <!-- 교정 상태 바 -->
+    <LinearLayout
+        android:id="@+id/statusBar"
+        android:layout_width="match_parent"
+        android:layout_height="40dp"
+        android:background="@color/status_bar_bg"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="8dp"
+        android:paddingEnd="4dp">
+
+        <TextView
+            android:id="@+id/tvStatus"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:singleLine="true"
+            android:text="1단계 준비됨 · 단어 단위 오프라인 교정"
+            android:textColor="@color/status_text"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/btnUndo"
+            style="@style/StatusButton"
+            android:text="[되돌리기]" />
+
+        <TextView
+            android:id="@+id/btnFix"
+            style="@style/StatusButton"
+            android:text="[문장 교정]" />
+
+        <TextView
+            android:id="@+id/btnSettings"
+            style="@style/StatusButton"
+            android:text="⚙" />
+    </LinearLayout>
+
+    <include layout="@layout/panel_hangul" />
+    <include layout="@layout/panel_english" />
+    <include layout="@layout/panel_symbols" />
+
+</LinearLayout>

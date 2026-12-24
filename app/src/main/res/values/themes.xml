@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <style name="Theme.AiKoreanKeyboard" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorPrimary">@color/primary</item>
+        <item name="android:colorPrimaryDark">@color/primary_dark</item>
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:statusBarColor">@color/primary_dark</item>
+        <item name="android:navigationBarColor">@color/primary_dark</item>
+        <item name="android:windowBackground">@color/settings_bg</item>
+    </style>
+
+    <!-- 일반 글쇠 -->
+    <style name="KeyBase">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:layout_margin">2dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textSize">20sp</item>
+        <item name="android:textColor">@color/key_text</item>
+        <item name="android:background">@drawable/key_bg</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+
+    <!-- 기능 글쇠 (Shift, 백스페이스, 123, 한/영) -->
+    <style name="KeySpecial" parent="KeyBase">
+        <item name="android:background">@drawable/key_special_bg</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+
+    <!-- 강조 글쇠 (엔터) -->
+    <style name="KeyAccent" parent="KeyBase">
+        <item name="android:background">@drawable/key_accent_bg</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:textColor">#FFFFFF</item>
+    </style>
+
+    <!-- 상태 바 버튼 [되돌리기], [문장 교정], 설정 -->
+    <style name="StatusButton">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">30dp</item>
+        <item name="android:layout_marginStart">4dp</item>
+        <item name="android:paddingStart">10dp</item>
+        <item name="android:paddingEnd">10dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:textColor">@color/status_text</item>
+        <item name="android:background">@drawable/status_button_bg</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+
+</resources>

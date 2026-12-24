@@ -1,0 +1,220 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/panelHangul"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingTop="3dp"
+    android:paddingBottom="3dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="50dp"
+        android:orientation="horizontal"
+        android:paddingLeft="2dp"
+        android:paddingRight="2dp">
+    <TextView
+        android:id="@+id/ko_q"
+        style="@style/KeyBase"
+        android:tag="ko:q"
+        android:text="ㅂ" />
+    <TextView
+        android:id="@+id/ko_w"
+        style="@style/KeyBase"
+        android:tag="ko:w"
+        android:text="ㅈ" />
+    <TextView
+        android:id="@+id/ko_e"
+        style="@style/KeyBase"
+        android:tag="ko:e"
+        android:text="ㄷ" />
+    <TextView
+        android:id="@+id/ko_r"
+        style="@style/KeyBase"
+        android:tag="ko:r"
+        android:text="ㄱ" />
+    <TextView
+        android:id="@+id/ko_t"
+        style="@style/KeyBase"
+        android:tag="ko:t"
+        android:text="ㅅ" />
+    <TextView
+        android:id="@+id/ko_y"
+        style="@style/KeyBase"
+        android:tag="ko:y"
+        android:text="ㅛ" />
+    <TextView
+        android:id="@+id/ko_u"
+        style="@style/KeyBase"
+        android:tag="ko:u"
+        android:text="ㅕ" />
+    <TextView
+        android:id="@+id/ko_i"
+        style="@style/KeyBase"
+        android:tag="ko:i"
+        android:text="ㅑ" />
+    <TextView
+        android:id="@+id/ko_o"
+        style="@style/KeyBase"
+        android:tag="ko:o"
+        android:text="ㅐ" />
+    <TextView
+        android:id="@+id/ko_p"
+        style="@style/KeyBase"
+        android:tag="ko:p"
+        android:text="ㅔ" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="50dp"
+        android:orientation="horizontal"
+        android:paddingLeft="2dp"
+        android:paddingRight="2dp">
+    <TextView
+        android:id="@+id/ko_a"
+        style="@style/KeyBase"
+        android:tag="ko:a"
+        android:text="ㅁ" />
+    <TextView
+        android:id="@+id/ko_s"
+        style="@style/KeyBase"
+        android:tag="ko:s"
+        android:text="ㄴ" />
+    <TextView
+        android:id="@+id/ko_d"
+        style="@style/KeyBase"
+        android:tag="ko:d"
+        android:text="ㅇ" />
+    <TextView
+        android:id="@+id/ko_f"
+        style="@style/KeyBase"
+        android:tag="ko:f"
+        android:text="ㄹ" />
+    <TextView
+        android:id="@+id/ko_g"
+        style="@style/KeyBase"
+        android:tag="ko:g"
+        android:text="ㅎ" />
+    <TextView
+        android:id="@+id/ko_h"
+        style="@style/KeyBase"
+        android:tag="ko:h"
+        android:text="ㅗ" />
+    <TextView
+        android:id="@+id/ko_j"
+        style="@style/KeyBase"
+        android:tag="ko:j"
+        android:text="ㅓ" />
+    <TextView
+        android:id="@+id/ko_k"
+        style="@style/KeyBase"
+        android:tag="ko:k"
+        android:text="ㅏ" />
+    <TextView
+        android:id="@+id/ko_l"
+        style="@style/KeyBase"
+        android:tag="ko:l"
+        android:text="ㅣ" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="50dp"
+        android:orientation="horizontal"
+        android:paddingLeft="2dp"
+        android:paddingRight="2dp">
+    <TextView
+        android:id="@+id/ko_shift"
+        style="@style/KeySpecial"
+        android:layout_weight="1.4"
+        android:tag="shift"
+        android:text="⇧" />
+    <TextView
+        android:id="@+id/ko_z"
+        style="@style/KeyBase"
+        android:tag="ko:z"
+        android:text="ㅋ" />
+    <TextView
+        android:id="@+id/ko_x"
+        style="@style/KeyBase"
+        android:tag="ko:x"
+        android:text="ㅌ" />
+    <TextView
+        android:id="@+id/ko_c"
+        style="@style/KeyBase"
+        android:tag="ko:c"
+        android:text="ㅊ" />
+    <TextView
+        android:id="@+id/ko_v"
+        style="@style/KeyBase"
+        android:tag="ko:v"
+        android:text="ㅍ" />
+    <TextView
+        android:id="@+id/ko_b"
+        style="@style/KeyBase"
+        android:tag="ko:b"
+        android:text="ㅠ" />
+    <TextView
+        android:id="@+id/ko_n"
+        style="@style/KeyBase"
+        android:tag="ko:n"
+        android:text="ㅜ" />
+    <TextView
+        android:id="@+id/ko_m"
+        style="@style/KeyBase"
+        android:tag="ko:m"
+        android:text="ㅡ" />
+    <TextView
+        android:id="@+id/ko_backspace"
+        style="@style/KeySpecial"
+        android:layout_weight="1.4"
+        android:tag="backspace"
+        android:text="⌫" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="50dp"
+        android:orientation="horizontal"
+        android:paddingLeft="2dp"
+        android:paddingRight="2dp">
+    <TextView
+        android:id="@+id/ko_mode_num"
+        style="@style/KeySpecial"
+        android:layout_weight="1.2"
+        android:tag="mode_num"
+        android:text="123" />
+    <TextView
+        android:id="@+id/ko_lang"
+        style="@style/KeySpecial"
+        android:layout_weight="1.2"
+        android:tag="lang"
+        android:text="한/영" />
+    <TextView
+        android:id="@+id/ko_comma"
+        style="@style/KeyBase"
+        android:layout_weight="0.8"
+        android:tag="punct"
+        android:text="," />
+    <TextView
+        android:id="@+id/ko_space"
+        style="@style/KeyBase"
+        android:layout_weight="3"
+        android:tag="space"
+        android:text=" " />
+    <TextView
+        android:id="@+id/ko_period"
+        style="@style/KeyBase"
+        android:layout_weight="0.8"
+        android:tag="punct"
+        android:text="." />
+    <TextView
+        android:id="@+id/ko_enter"
+        style="@style/KeyAccent"
+        android:layout_weight="1.4"
+        android:tag="enter"
+        android:text="↵" />
+    </LinearLayout>
+
+</LinearLayout>
