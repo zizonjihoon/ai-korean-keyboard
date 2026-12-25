@@ -10,10 +10,8 @@
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="50dp"
-        android:orientation="horizontal"
-        android:paddingLeft="2dp"
-        android:paddingRight="2dp">
+        android:layout_height="54dp"
+        android:orientation="horizontal">
     <TextView
         android:id="@+id/sym_0"
         style="@style/KeyBase"
@@ -68,10 +66,8 @@
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="50dp"
-        android:orientation="horizontal"
-        android:paddingLeft="2dp"
-        android:paddingRight="2dp">
+        android:layout_height="54dp"
+        android:orientation="horizontal">
     <TextView
         android:id="@+id/sym_10"
         style="@style/KeyBase"
@@ -126,10 +122,8 @@
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="50dp"
-        android:orientation="horizontal"
-        android:paddingLeft="2dp"
-        android:paddingRight="2dp">
+        android:layout_height="54dp"
+        android:orientation="horizontal">
     <TextView
         android:id="@+id/sym_20"
         style="@style/KeyBase"
@@ -184,10 +178,8 @@
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="50dp"
-        android:orientation="horizontal"
-        android:paddingLeft="2dp"
-        android:paddingRight="2dp">
+        android:layout_height="54dp"
+        android:orientation="horizontal">
     <TextView
         android:id="@+id/sym_30"
         style="@style/KeyBase"
@@ -243,10 +235,8 @@
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="50dp"
-        android:orientation="horizontal"
-        android:paddingLeft="2dp"
-        android:paddingRight="2dp">
+        android:layout_height="54dp"
+        android:orientation="horizontal">
     <TextView
         android:id="@+id/sym_mode_back"
         style="@style/KeySpecial"

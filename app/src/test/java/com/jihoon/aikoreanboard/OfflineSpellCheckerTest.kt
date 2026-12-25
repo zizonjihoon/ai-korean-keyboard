@@ -10,7 +10,10 @@ class OfflineSpellCheckerTest {
 
     @Test
     fun defaultDictionary_containsAll15RequiredRules() {
-        assertEquals(15, OfflineSpellChecker.DEFAULT_RULES.size)
+        // v1.1 의 기본 15개는 그대로 유지되고, v1.2 보강 3개가 더해져 18개다.
+        assertEquals(15, OfflineSpellChecker.BASE_RULES.size)
+        assertEquals(3, OfflineSpellChecker.EXTRA_RULES.size)
+        assertEquals(18, OfflineSpellChecker.DEFAULT_RULES.size)
         val expected = mapOf(
             "내다" to "내가",
             "헨즈천" to "핸드폰",
@@ -26,11 +29,43 @@ class OfflineSpellCheckerTest {
             "중 수" to "줄 수",
             "되요" to "돼요",
             "됬어" to "됐어",
-            "할께" to "할게"
+            "할께" to "할게",
+            // v1.2 보강 (실제 스크린샷 문장에서 확인)
+            "키버드" to "키보드",
+            "앝아" to "같아",
+            "또란" to "또한"
         )
         for ((wrong, right) in expected) {
             assertEquals(right, checker.findTrailingCorrection(wrong)?.replacement ?: "(없음) [$wrong]")
         }
+    }
+
+    @Test
+    fun v12ScreenshotCases_areCorrectedInSentences() {
+        assertEquals("키보드", checker.correctSentence("키버드"))
+        assertEquals("낮은 거 같아", checker.correctSentence("낮은거 앝아"))
+        assertEquals("또한", checker.correctSentence("또란"))
+        assertEquals(
+            "키보드 수정 또한",
+            checker.correctSentence("키버드 수정 또란")
+        )
+        // 문장 끝 어절에서도 잡힌다.
+        assertEquals("키보드", checker.findTrailingCorrection("이거 키버드")?.replacement)
+        assertEquals("같아", checker.findTrailingCorrection("낮은거 앝아")?.replacement)
+    }
+
+    @Test
+    fun partialJamo_isNotCorrupted() {
+        // 'ㅎㄹ' 처럼 모음이 없는 부분 자모는 바꾸지 않는다.
+        assertNull(checker.findTrailingCorrection("ㅎㄹ"))
+        assertNull(checker.findTrailingCorrection("ㄱㄷㅂ"))
+        assertEquals("ㅎㄹ", checker.correctSentence("ㅎㄹ"))
+        // 일부만 음절이 되는 입력도 반쪽 자모 문자열을 만들지 않고 그대로 둔다.
+        assertEquals("ㅎㄹㅏ", checker.correctSentence("ㅎㄹㅏ"))
+        assertEquals("가ㄴ", checker.correctSentence("가ㄴ"))
+        // 완성 음절로만 이루어진 자모 분리 입력은 계속 합친다.
+        assertEquals("한", checker.correctSentence("ㅎㅏㄴ"))
+        assertEquals("밥", checker.correctSentence("ㅂㅏㅂ"))
     }
 
     @Test
@@ -75,8 +110,8 @@ class OfflineSpellCheckerTest {
         val custom = OfflineSpellChecker { mapOf("갓새" to "갓생", "되요" to "돼용") }
         assertEquals("갓생", custom.findTrailingCorrection("갓새")?.replacement)
         assertEquals("돼용", custom.findTrailingCorrection("되요")?.replacement)
-        // 기본 15개 중 '되요' 하나를 덮어쓰므로 전체 규칙은 16개
-        assertEquals(16, custom.allRules().size)
+        // 기본 18개 중 '되요' 하나를 덮어쓰고 '갓새'가 더해져 19개
+        assertEquals(19, custom.allRules().size)
     }
 
     @Test

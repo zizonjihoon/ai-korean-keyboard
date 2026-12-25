@@ -261,6 +261,9 @@ class HangulComposer {
 
         fun isCompatibilityJamo(c: Char): Boolean = c.code in 0x3131..0x3163
 
+        /** 호환용 자모 중 모음(ㅏ~ㅣ)인지. 자모 합치기 가능 여부 판단에 쓴다. */
+        fun isHangulVowelJamo(c: Char): Boolean = c.code in 0x314F..0x3163
+
         fun isHangulSyllable(c: Char): Boolean = c.code in 0xAC00..0xD7A3
 
         /** 로마자/영타로 입력된 문자열을 두벌식 한글 자판 기준으로 변환한다. 예: "dkssud" -> "안녕" */

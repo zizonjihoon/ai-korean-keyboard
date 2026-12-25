@@ -10,12 +10,11 @@
         <item name="android:windowBackground">@color/settings_bg</item>
     </style>
 
-    <!-- 일반 글쇠 -->
+    <!-- 일반 글쇠 : layout_margin 을 없애 키 사이 데드존을 없앴다 (시각적 간격은 key_bg drawable 의 inset) -->
     <style name="KeyBase">
         <item name="android:layout_width">0dp</item>
         <item name="android:layout_height">match_parent</item>
         <item name="android:layout_weight">1</item>
-        <item name="android:layout_margin">2dp</item>
         <item name="android:gravity">center</item>
         <item name="android:textSize">20sp</item>
         <item name="android:textColor">@color/key_text</item>
@@ -38,8 +37,24 @@
         <item name="android:textColor">#FFFFFF</item>
     </style>
 
-    <!-- 상태 바 버튼 [되돌리기], [문장 교정], 설정 -->
+    <!-- 상태 바 버튼 [📋], [되돌리기], [문장 교정], [⚙] -->
     <style name="StatusButton">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">30dp</item>
+        <item name="android:layout_marginStart">3dp</item>
+        <item name="android:paddingStart">8dp</item>
+        <item name="android:paddingEnd">8dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textSize">11sp</item>
+        <item name="android:textColor">@color/status_text</item>
+        <item name="android:background">@drawable/status_button_bg</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+
+    <!-- 클립보드 패널 버튼 [비우기], [닫기] -->
+    <style name="ClipPanelButton">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">30dp</item>
         <item name="android:layout_marginStart">4dp</item>
@@ -47,8 +62,8 @@
         <item name="android:paddingEnd">10dp</item>
         <item name="android:gravity">center</item>
         <item name="android:textSize">12sp</item>
-        <item name="android:textColor">@color/status_text</item>
-        <item name="android:background">@drawable/status_button_bg</item>
+        <item name="android:textColor">@color/primary_dark</item>
+        <item name="android:background">@drawable/clip_button_bg</item>
         <item name="android:clickable">true</item>
         <item name="android:focusable">true</item>
         <item name="android:includeFontPadding">false</item>

@@ -1,36 +1,51 @@
 package com.jihoon.aikoreanboard
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.inputmethodservice.InputMethodService
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.text.InputType
+import android.text.TextUtils
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.TextView
 import java.util.ArrayDeque
 import java.util.concurrent.Executors
 
 /**
- * 수동 [문장 교정] 2단계 AI 한글 오타 수정 키보드 (InputMethodService).
+ * 수동 [문장 교정] 2단계 AI 한글 오타 수정 키보드 (InputMethodService) · v1.2.
+ *
+ * v1.2 핵심 변경
+ * 1) 키 입력 민감도/씹힘
+ *    - 키 배경 여백은 drawable inset 으로만 주고, View 터치 영역은 키가 빈틈없이 맞닿는다(데드존 제거).
+ *    - 일반 키(자모/모음/영문/숫자/기호/스페이스/엔터/시프트/한영/123)는 ACTION_DOWN 즉시 입력 + pressed + 가벼운 햅틱.
+ *    - 롱프레스 7키(ㄱㄷㅂㅅㅈㅐㅔ)는 slop 40dp 안에서는 절대 취소하지 않고, 270ms 이상이면 쌍자음(12ms 진동 + 팝업),
+ *      그 전에 떼면(ACTION_UP) 무조건 일반 자음을 입력한다(중복 입력 차단 유지).
+ * 2) 지우기(Backspace)
+ *    - ACTION_DOWN 즉시 1회 삭제, 360ms 이상 누르면 50ms 간격 연속 삭제(UP/CANCEL 에서 즉시 정지).
+ * 3) 클립보드(📋)
+ *    - 상단 [📋] → 키보드 영역에 클립보드 패널 토글(현재 클립보드 + 최근 복사 최대 20개, 항목 탭 → 커서에 붙여넣기, 비우기, 닫기).
+ * 4) 문장 교정 2단계 실패 원인 표시
+ *    - GeminiCorrectionClient 가 CorrectionResult(Success/Error) 를 돌려주고, 상태 바에
+ *      "오류 404(모델 확인) → 오프라인 교정" 처럼 사유를 그대로 표시한다(2줄까지 보이며 말줄임으로 원인이 가려지지 않음).
  *
  * - 입력 중(타자/스페이스/문장부호/엔터)에는 오타 검사·정규식·Gemini 호출·debounce 예약을 전혀 하지 않고
  *   글자 입력만 즉시 처리한다 (setComposingText 로 한글 조합).
- * - 상단 [문장 교정] 버튼을 눌렀을 때만 커서 앞 문장을 교정한다.
- *   1단계 (오프라인, 즉시): OfflineSpellChecker 로 교정해 바로 적용.
- *   2단계 (Gemini): API 키가 있으면 1단계 결과 문장을 gemini-2.0-flash 로 문맥 교정.
- *   API 키가 없거나 실패하면 1단계 결과를 유지한다.
+ * - [문장 교정]을 눌렀을 때만 커서 앞 문장을 교정한다(1단계 오프라인 → 2단계 Gemini).
  * - [되돌리기]: 교정 전 원래 문장으로 복구 (1단계+2단계가 연달아 적용돼도 한 번에 복구).
- * - 자음 ㄱ/ㄷ/ㅂ/ㅅ/ㅈ, 모음 ㅐ/ㅔ 를 270ms 이상 길게 누르면 ㄲ/ㄸ/ㅃ/ㅆ/ㅉ, ㅒ/ㅖ 입력
- *   (12ms 진동 + 키 위 미리보기 PopupWindow, 손 떼면 즉시 dismiss, 중복 입력 방지).
  * - 비밀번호/PIN/숫자 입력란에서는 교정과 AI 전송을 하지 않는다.
  */
 class AiKoreanImeService : InputMethodService() {
@@ -53,6 +68,15 @@ class AiKoreanImeService : InputMethodService() {
     private var panelEnglish: View? = null
     private var panelSymbols: View? = null
 
+    // --- 클립보드 ---
+    private var clipboardManager: ClipboardManager? = null
+    private var clipboardPanel: View? = null
+    private var clipboardTitle: TextView? = null
+    private var clipboardListContainer: LinearLayout? = null
+    private var suppressClipboardCapture = false
+    private val clipboardListener =
+        ClipboardManager.OnPrimaryClipChangedListener { onSystemClipboardChanged() }
+
     private var isEnglishMode = false
     private var isSymbolMode = false
     private var isShift = false
@@ -73,6 +97,7 @@ class AiKoreanImeService : InputMethodService() {
     private var longPressRunnable: Runnable? = null
     private var longPressPreview: PopupWindow? = null
 
+    // --- 백스페이스 연속 삭제 상태 ---
     private var repeatingBackspace = false
     private val backspaceRepeater = object : Runnable {
         override fun run() {
@@ -90,6 +115,14 @@ class AiKoreanImeService : InputMethodService() {
         super.onCreate()
         prefs = KeyboardPrefs(this)
         corrector = OfflineSpellChecker { prefs.getMyWords() }
+
+        // 서비스가 살아 있는 동안 복사된 내용을 히스토리로 모은다(기본 IME 는 클립보드 읽기 허용).
+        try {
+            clipboardManager = getSystemService(ClipboardManager::class.java)
+            clipboardManager?.addPrimaryClipChangedListener(clipboardListener)
+        } catch (_: Exception) {
+            clipboardManager = null
+        }
     }
 
     override fun onCreateInputView(): View {
@@ -100,11 +133,18 @@ class AiKoreanImeService : InputMethodService() {
         panelEnglish = view.findViewById<View>(R.id.panelEnglish)
         panelSymbols = view.findViewById<View>(R.id.panelSymbols)
 
-        view.findViewById<View>(R.id.btnUndo).setOnClickListener { handleUndo() }
-        view.findViewById<View>(R.id.btnFix).setOnClickListener {
-            triggerSentenceCorrection()
-        }
-        view.findViewById<View>(R.id.btnSettings).setOnClickListener { openSettings() }
+        clipboardPanel = view.findViewById<View>(R.id.clipboardPanel)
+        clipboardTitle = view.findViewById<TextView>(R.id.tvClipboardTitle)
+        clipboardListContainer = view.findViewById<LinearLayout>(R.id.clipboardList)
+
+        // 상태 바 버튼은 손을 뗄 때(ACTION_UP) 확실히 동작하도록 직접 터치를 처리한다.
+        attachStatusButton(view.findViewById<TextView>(R.id.btnUndo), "undo")
+        attachStatusButton(view.findViewById<TextView>(R.id.btnFix), "fix")
+        attachStatusButton(view.findViewById<TextView>(R.id.btnClip), "clip")
+        attachStatusButton(view.findViewById<TextView>(R.id.btnSettings), "settings")
+
+        view.findViewById<View>(R.id.btnClipClear).setOnClickListener { clearClipboard() }
+        view.findViewById<View>(R.id.btnClipClose).setOnClickListener { hideClipboardPanel() }
 
         koKeys.clear()
         enKeys.clear()
@@ -130,10 +170,13 @@ class AiKoreanImeService : InputMethodService() {
         invalidateCorrectionRequest()
         cancelLongPress()
         dismissLongPressPreview()
-        repeatingBackspace = false
-        mainHandler.removeCallbacks(backspaceRepeater)
+        stopBackspaceRepeat()
         composer.reset()
         undoStack.clear()
+
+        if (clipboardPanel?.visibility == View.VISIBLE) {
+            clipboardPanel?.visibility = View.GONE
+        }
 
         if (keyboardRoot != null) {
             updateKeyboardUi()
@@ -158,13 +201,19 @@ class AiKoreanImeService : InputMethodService() {
         invalidateCorrectionRequest()
         cancelLongPress()
         dismissLongPressPreview()
-        repeatingBackspace = false
-        mainHandler.removeCallbacks(backspaceRepeater)
+        stopBackspaceRepeat()
+        if (clipboardPanel?.visibility == View.VISIBLE) {
+            clipboardPanel?.visibility = View.GONE
+        }
     }
 
     override fun onDestroy() {
         mainHandler.removeCallbacksAndMessages(null)
         dismissLongPressPreview()
+        try {
+            clipboardManager?.removePrimaryClipChangedListener(clipboardListener)
+        } catch (_: Exception) {
+        }
         executor.shutdownNow()
         super.onDestroy()
     }
@@ -179,33 +228,28 @@ class AiKoreanImeService : InputMethodService() {
         if (root == null) return
         if (root is TextView && root.tag is String && root.isClickable) {
             val tag = root.tag.toString()
-            if (tag.startsWith("ko:")) {
-                val key = tag.substringAfter("ko:")[0]
-                koKeys.add(root to key)
-            } else if (tag.startsWith("en:")) {
-                val key = tag.substringAfter("en:")[0]
-                enKeys.add(root to key)
-            }
-            if (tag.startsWith("ko:") && HangulComposer.longPressJamo(tag.substringAfter("ko:")[0]) != null) {
-                // 쌍자음 롱프레스 지원 키: 터치 이벤트로 탭/롱프레스를 직접 구분한다.
-                root.setOnTouchListener(longPressTouchListener)
-            } else {
-                root.setOnClickListener { onKeyViewClick(root, tag) }
-            }
-            if (tag == "backspace") {
-                root.setOnLongClickListener {
-                    handleBackspace()
-                    repeatingBackspace = true
-                    mainHandler.postDelayed(backspaceRepeater, BACKSPACE_LONG_PRESS_MS)
-                    true
-                }
-                root.setOnTouchListener { v, event ->
-                    if (event.action == MotionEvent.ACTION_UP || event.action == MotionEvent.ACTION_CANCEL) {
-                        repeatingBackspace = false
-                        mainHandler.removeCallbacks(backspaceRepeater)
-                        v.isPressed = false
+            when {
+                tag.startsWith("ko:") -> {
+                    val key = tag.substringAfter("ko:")[0]
+                    koKeys.add(root to key)
+                    if (HangulComposer.longPressJamo(key) != null) {
+                        // 쌍자음 롱프레스 지원 키: 탭/롱프레스를 직접 구분한다.
+                        root.setOnTouchListener(longPressTouchListener)
+                    } else {
+                        // 일반 키: ACTION_DOWN 즉시 입력
+                        root.setOnTouchListener(immediateTouchListener)
                     }
-                    false
+                }
+
+                tag.startsWith("en:") -> {
+                    val key = tag.substringAfter("en:")[0]
+                    enKeys.add(root to key)
+                    root.setOnTouchListener(immediateTouchListener)
+                }
+
+                else -> {
+                    // 기능 키(shift/backspace/space/enter/lang/mode_num/mode_back)와 숫자·기호 키
+                    root.setOnTouchListener(immediateTouchListener)
                 }
             }
         }
@@ -216,7 +260,42 @@ class AiKoreanImeService : InputMethodService() {
         }
     }
 
-    /** ㄱ/ㄷ/ㅂ/ㅅ/ㅈ, ㅐ/ㅔ 키 전용 터치 처리: 짧은 탭은 일반 자음, 270ms 이상 누르면 쌍자음. */
+    /** 일반 키: ACTION_DOWN 즉시 입력 + pressed 시각 피드백 + 가벼운 햅틱. 백스페이스는 누르고 있으면 연속 삭제. */
+    private val immediateTouchListener = View.OnTouchListener { v, event ->
+        val view = v as? TextView
+        val tag = view?.tag?.toString()
+        if (view == null || tag == null) {
+            false
+        } else {
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    view.isPressed = true
+                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                    if (tag == "backspace") {
+                        handleBackspace()          // DOWN 즉시 1회 삭제
+                        startBackspaceRepeat()
+                    } else {
+                        onKeyViewClick(view, tag)
+                    }
+                    true
+                }
+
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    view.isPressed = false
+                    if (tag == "backspace") stopBackspaceRepeat()
+                    true
+                }
+
+                else -> true
+            }
+        }
+    }
+
+    /**
+     * ㄱ/ㄷ/ㅂ/ㅅ/ㅈ, ㅐ/ㅔ 키 전용 터치 처리: 짧은 탭은 일반 자음, 270ms 이상 누르면 쌍자음.
+     * - ACTION_MOVE: slop(40dp) 안에서는 절대 취소하지 않는다. 크게 벗어났을 때만 롱프레스를 막는다.
+     * - ACTION_UP: 롱프레스로 쌍자음을 넣은 경우가 아니면 무조건 일반 자음을 입력한다(씹힘 방지).
+     */
     private val longPressTouchListener = View.OnTouchListener { v, event ->
         val view = v as? TextView
         val tag = view?.tag?.toString()
@@ -232,6 +311,7 @@ class AiKoreanImeService : InputMethodService() {
                     longPressCancelled = false
                     longPressView = view
                     view.isPressed = true
+                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                     val runnable = Runnable {
                         if (longPressView === view && !longPressCancelled) {
                             longPressTriggered = true
@@ -244,28 +324,25 @@ class AiKoreanImeService : InputMethodService() {
                 }
 
                 MotionEvent.ACTION_MOVE -> {
-                    if (longPressView === view && !longPressTriggered && !longPressCancelled) {
-                        val inside = event.x >= 0 && event.y >= 0 &&
-                            event.x <= view.width && event.y <= view.height
-                        if (!inside) {
-                            // 손가락이 키 밖으로 벗어나면 롱프레스 취소 (손 텐 때 입력 없음)
-                            longPressCancelled = true
-                            cancelLongPress()
-                            view.isPressed = false
-                        }
+                    if (longPressView === view && !longPressTriggered) {
+                        val slop = dp(LONG_PRESS_SLOP_DP)
+                        val outside = event.x < -slop || event.y < -slop ||
+                            event.x > view.width + slop || event.y > view.height + slop
+                        longPressCancelled = outside
+                        view.isPressed = !outside
                     }
                     true
                 }
 
                 MotionEvent.ACTION_UP -> {
                     val triggered = longPressTriggered
-                    val cancelled = longPressCancelled
                     cancelLongPress()
                     dismissLongPressPreview()
                     view.isPressed = false
                     clearLongPressState()
-                    // 롱프레스로 이미 쌍자음이 들어갔거나 취소된 경우 일반 자음을 중복 입력하지 않는다.
-                    if (!triggered && !cancelled) {
+                    // 롱프레스로 이미 쌍자음이 들어갔으면 일반 자음을 중복 입력하지 않는다.
+                    // 그 외에는(미세하게 흔들린 경우 포함) 무조건 일반 자음을 입력한다.
+                    if (!triggered) {
                         onKeyViewClick(view, tag)
                     }
                     true
@@ -279,7 +356,43 @@ class AiKoreanImeService : InputMethodService() {
                     true
                 }
 
-                else -> false
+                else -> true
+            }
+        }
+    }
+
+    /** 상태 바 버튼([📋]/[되돌리기]/[문장 교정]/[⚙]): ACTION_UP 에서 확실히 동작하도록 직접 처리. */
+    private fun attachStatusButton(view: TextView, tag: String) {
+        val slop = dp(STATUS_BUTTON_SLOP_DP).toFloat()
+        var cancelled = false
+        view.setOnTouchListener { v, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    cancelled = false
+                    v.isPressed = true
+                    true
+                }
+
+                MotionEvent.ACTION_MOVE -> {
+                    val outside = event.x < -slop || event.y < -slop ||
+                        event.x > v.width + slop || event.y > v.height + slop
+                    cancelled = outside
+                    v.isPressed = !outside
+                    true
+                }
+
+                MotionEvent.ACTION_UP -> {
+                    v.isPressed = false
+                    if (!cancelled) onKeyViewClick(view, tag)
+                    true
+                }
+
+                MotionEvent.ACTION_CANCEL -> {
+                    v.isPressed = false
+                    true
+                }
+
+                else -> true
             }
         }
     }
@@ -368,6 +481,11 @@ class AiKoreanImeService : InputMethodService() {
 
     private fun onKeyViewClick(view: TextView, tag: String) {
         when {
+            tag == "undo" -> handleUndo()
+            tag == "fix" -> triggerSentenceCorrection()
+            tag == "clip" -> toggleClipboardPanel()
+            tag == "settings" -> openSettings()
+
             tag.startsWith("ko:") -> {
                 val key = tag.substringAfter("ko:")[0]
                 val jamo = HangulComposer.mapKeyToJamo(key, isShift) ?: return
@@ -476,13 +594,149 @@ class AiKoreanImeService : InputMethodService() {
         ic.deleteSurroundingTextInCodePoints(1, 0)
     }
 
+    private fun startBackspaceRepeat() {
+        stopBackspaceRepeat()
+        repeatingBackspace = true
+        mainHandler.postDelayed(backspaceRepeater, BACKSPACE_LONG_PRESS_MS)
+    }
+
+    private fun stopBackspaceRepeat() {
+        repeatingBackspace = false
+        mainHandler.removeCallbacks(backspaceRepeater)
+    }
+
     private fun toggleLanguage() {
         commitComposingIfAny()
         isEnglishMode = !isEnglishMode
         isSymbolMode = false
         isShift = false
         updateKeyboardUi()
-        updateStatus(if (isEnglishMode) "영어 모드 · [문장 교정] 수동" else MSG_IDLE_MANUAL)
+        updateStatus(if (isEnglishMode) MSG_ENGLISH else MSG_IDLE_MANUAL)
+    }
+
+    // ---------------------------------------------------------------------
+    // 클립보드 패널 (📋)
+    // ---------------------------------------------------------------------
+
+    private fun toggleClipboardPanel() {
+        val panel = clipboardPanel ?: return
+        if (panel.visibility == View.VISIBLE) {
+            hideClipboardPanel()
+        } else {
+            showClipboardPanel()
+        }
+    }
+
+    private fun showClipboardPanel() {
+        val panel = clipboardPanel ?: return
+        // 현재 시스템 클립보드 내용을 히스토리 맨 앞에 즉시 반영한다.
+        captureClipboardFromSystem(addToHistory = true)
+        refreshClipboardPanel()
+        panel.visibility = View.VISIBLE
+        updateKeyboardUi()
+    }
+
+    private fun hideClipboardPanel() {
+        clipboardPanel?.visibility = View.GONE
+        updateKeyboardUi()
+    }
+
+    private fun onSystemClipboardChanged() {
+        if (suppressClipboardCapture) return
+        val text = captureClipboardFromSystem(addToHistory = true)
+        if (text.isNotBlank() && clipboardPanel?.visibility == View.VISIBLE) {
+            refreshClipboardPanel()
+        }
+    }
+
+    /** 시스템 클립보드의 현재 텍스트를 읽고(가능하면) 히스토리에 추가한 뒤 돌려준다. */
+    private fun captureClipboardFromSystem(addToHistory: Boolean): String {
+        val cm = clipboardManager ?: return ""
+        val text = readSystemClipboard(cm)
+        if (addToHistory && text.isNotBlank()) {
+            prefs.addClipboardItem(text)
+        }
+        return text
+    }
+
+    private fun readSystemClipboard(cm: ClipboardManager): String {
+        return try {
+            val clip = cm.primaryClip ?: return ""
+            if (clip.itemCount == 0) return ""
+            val item = clip.getItemAt(0)
+            val text = item.text?.toString() ?: item.coerceToText(this)?.toString() ?: ""
+            text.trim()
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
+    private fun refreshClipboardPanel() {
+        val container = clipboardListContainer ?: return
+        val items = prefs.getClipboardHistory()
+        clipboardTitle?.text = "📋 클립보드 (${items.size})"
+        container.removeAllViews()
+
+        if (items.isEmpty()) {
+            val empty = TextView(this).apply {
+                text = "복사한 내용이 없어요.\n다른 앱에서 글자를 복사하면 여기에 모여요."
+                setTextColor(Color.parseColor("#78909C"))
+                textSize = 13f
+                setPadding(dp(8), dp(12), dp(8), dp(12))
+            }
+            container.addView(empty)
+            return
+        }
+
+        for (item in items) {
+            val row = TextView(this).apply {
+                text = item.replace("\n", " ⏎ ")
+                textSize = 14f
+                setTextColor(Color.parseColor("#263238"))
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(10), dp(10), dp(10), dp(10))
+                setBackgroundResource(R.drawable.clip_item_bg)
+                setOnClickListener { pasteClipboardItem(item) }
+            }
+            container.addView(
+                row,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(4) }
+            )
+        }
+    }
+
+    /** 클립보드 항목을 현재 커서 위치에 즉시 붙여넣는다. */
+    private fun pasteClipboardItem(text: String) {
+        val ic = currentInputConnection ?: return
+        commitComposingIfAny()
+        ic.commitText(text, 1)
+        hideClipboardPanel()
+        updateStatus("붙여넣기 완료 (${text.length}자)")
+    }
+
+    private fun clearClipboard() {
+        suppressClipboardCapture = true
+        try {
+            val cm = clipboardManager
+            if (cm != null) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    cm.clearPrimaryClip()
+                } else {
+                    cm.setPrimaryClip(ClipData.newPlainText("", ""))
+                }
+            }
+        } catch (_: Exception) {
+        } finally {
+            suppressClipboardCapture = false
+        }
+        prefs.clearClipboardHistory()
+        refreshClipboardPanel()
+        updateStatus(MSG_CLIPBOARD_CLEARED)
     }
 
     // ---------------------------------------------------------------------
@@ -544,7 +798,7 @@ class AiKoreanImeService : InputMethodService() {
     /**
      * [문장 교정] 버튼을 눌렀을 때만 호출된다.
      * 1단계 오프라인 규칙 교정은 즉시 적용하고, API 키가 있으면 2단계 Gemini 문맥 교정을 이어서 보낸다.
-     * API 키 없음/실패 시에는 1단계 결과를 그대로 유지한다.
+     * API 키 없음/실패 시에는 1단계 결과를 그대로 유지하고, 실패 사유를 상태 바에 그대로 보여 준다.
      */
     private fun triggerSentenceCorrection() {
         if (isPrivateField) {
@@ -594,35 +848,42 @@ class AiKoreanImeService : InputMethodService() {
             mainHandler.post {
                 if (requestId != correctionRequestId) return@post
                 if (isPrivateField) return@post
-                val conn = currentInputConnection ?: return@post
-                // 경쟁 상태 방지: 요청 시점의 커서 앞 문장이 그대로일 때만 치환한다.
-                val currentBefore =
-                    conn.getTextBeforeCursor(sentenceForAi.length + 40, 0)?.toString() ?: ""
-                if (!currentBefore.endsWith(sentenceForAi)) {
-                    updateStatus(MSG_INPUT_CHANGED)
-                    return@post
+                when (result) {
+                    is CorrectionResult.Error -> {
+                        // 실패 사유를 그대로 보여 준다 (예: "오류 404(모델 확인) → 오프라인 교정").
+                        updateStatus(stage2FailStatus(result.reason, stage1Applied))
+                    }
+
+                    is CorrectionResult.Success -> {
+                        val conn = currentInputConnection ?: return@post
+                        // 경쟁 상태 방지: 요청 시점의 커서 앞 문장이 그대로일 때만 치환한다.
+                        val currentBefore =
+                            conn.getTextBeforeCursor(sentenceForAi.length + 40, 0)?.toString() ?: ""
+                        if (!currentBefore.endsWith(sentenceForAi)) {
+                            updateStatus(MSG_INPUT_CHANGED)
+                            return@post
+                        }
+                        val cleaned = result.text.trim()
+                        if (cleaned.isEmpty() || cleaned == trimmedForAi) {
+                            updateStatus(MSG_AI_DONE_UNCHANGED)
+                            return@post
+                        }
+                        val newFull = cleaned + trailing
+                        applyReplacement(
+                            sentenceForAi.length,
+                            newFull,
+                            originalSentence,
+                            mergeIntoTopIfCorrectedIs = if (stage1Applied) sentenceForAi else null
+                        )
+                        updateStatus(MSG_AI_DONE)
+                    }
                 }
-                if (result == null) {
-                    // 네트워크/HTTP 오류 -> 1단계 오프라인 교정 결과 유지
-                    updateStatus(if (stage1Applied) MSG_STAGE2_FAIL_APPLIED else MSG_STAGE2_FAIL_KEPT)
-                    return@post
-                }
-                val cleaned = result.trim()
-                if (cleaned.isEmpty() || cleaned == trimmedForAi) {
-                    updateStatus(MSG_AI_DONE_UNCHANGED)
-                    return@post
-                }
-                val newFull = cleaned + trailing
-                applyReplacement(
-                    sentenceForAi.length,
-                    newFull,
-                    originalSentence,
-                    mergeIntoTopIfCorrectedIs = if (stage1Applied) sentenceForAi else null
-                )
-                updateStatus(MSG_AI_DONE)
             }
         }
     }
+
+    private fun stage2FailStatus(reason: String, stage1Applied: Boolean): String =
+        if (stage1Applied) "$reason → 오프라인 교정" else "$reason → 변경 없음"
 
     /** 커서 앞 텍스트에서 마지막 문장 구간을 잘라낸다. */
     private fun extractSentence(before: String): SentenceSlice? {
@@ -654,9 +915,13 @@ class AiKoreanImeService : InputMethodService() {
     // ---------------------------------------------------------------------
 
     private fun updateKeyboardUi() {
-        panelHangul?.visibility = if (!isSymbolMode && !isEnglishMode) View.VISIBLE else View.GONE
-        panelEnglish?.visibility = if (!isSymbolMode && isEnglishMode) View.VISIBLE else View.GONE
-        panelSymbols?.visibility = if (isSymbolMode) View.VISIBLE else View.GONE
+        val clipboardOpen = clipboardPanel?.visibility == View.VISIBLE
+        panelHangul?.visibility =
+            if (!clipboardOpen && !isSymbolMode && !isEnglishMode) View.VISIBLE else View.GONE
+        panelEnglish?.visibility =
+            if (!clipboardOpen && !isSymbolMode && isEnglishMode) View.VISIBLE else View.GONE
+        panelSymbols?.visibility =
+            if (!clipboardOpen && isSymbolMode) View.VISIBLE else View.GONE
         updateKeyLabels()
     }
 
@@ -711,25 +976,28 @@ class AiKoreanImeService : InputMethodService() {
         private const val MAX_SENTENCE_WINDOW = 400
         private const val MAX_SENTENCE_LENGTH = 240
         private const val MAX_UNDO = 30
-        private const val BACKSPACE_LONG_PRESS_MS = 320L
-        private const val BACKSPACE_REPEAT_MS = 55L
+        private const val BACKSPACE_LONG_PRESS_MS = 360L
+        private const val BACKSPACE_REPEAT_MS = 50L
         private const val LONG_PRESS_MS = 270L
         private const val LONG_PRESS_VIBRATE_MS = 12L
+        private const val LONG_PRESS_SLOP_DP = 40
+        private const val STATUS_BUTTON_SLOP_DP = 20
 
-        private const val MSG_IDLE_MANUAL = "수동 모드 · [문장 교정]을 누르세요"
-        private const val MSG_PRIVATE = "🔒 보안 입력란: 문장 교정·AI 전송 꺼짐"
+        // 상태 바 문구는 짧고 원인이 앞에 오게 쓴다(2줄까지 보이고, 앞부분은 절대 잘리지 않는다).
+        private const val MSG_IDLE_MANUAL = "수동 모드 · [문장 교정]"
+        private const val MSG_ENGLISH = "영어 모드 · [문장 교정]"
+        private const val MSG_PRIVATE = "🔒 보안 입력란: 교정·AI 꺼짐"
         private const val MSG_NOTHING = "교정할 문장이 없어요"
         private const val MSG_STAGE2_ANALYZING = "2단계 문맥 분석 중..."
-        private const val MSG_STAGE2_AFTER_STAGE1 = "1단계 교정 적용 / 2단계 문맥 분석 중..."
-        private const val MSG_AI_DONE = "AI 문맥 교정 완료"
-        private const val MSG_AI_DONE_UNCHANGED = "AI 문맥 교정 완료 (수정할 내용 없음)"
-        private const val MSG_OFFLINE_NO_KEY = "오프라인 교정 완료 (API 키 없음)"
-        private const val MSG_OFFLINE_NO_KEY_UNCHANGED = "오프라인 교정 완료 (수정할 내용 없음 · API 키 없음)"
-        private const val MSG_STAGE2_FAIL_APPLIED = "2단계 실패 → 1단계 오프라인 교정 적용"
-        private const val MSG_STAGE2_FAIL_KEPT = "2단계 실패 → 1단계 오프라인 교정 유지"
-        private const val MSG_INPUT_CHANGED = "입력이 바뀌어 교정을 건너뜀"
+        private const val MSG_STAGE2_AFTER_STAGE1 = "1단계 적용 · 2단계 분석 중..."
+        private const val MSG_AI_DONE = "AI 교정 완료"
+        private const val MSG_AI_DONE_UNCHANGED = "AI 교정 완료 (변경 없음)"
+        private const val MSG_OFFLINE_NO_KEY = "키 없음 → 오프라인 교정"
+        private const val MSG_OFFLINE_NO_KEY_UNCHANGED = "키 없음 → 오프라인(변경 없음)"
+        private const val MSG_INPUT_CHANGED = "입력이 바뀌어 교정 취소"
         private const val MSG_UNDO_EMPTY = "되돌릴 내용이 없어요"
-        private const val MSG_UNDO_MOVED = "되돌리기 불가: 커서 위치가 바뀌었어요"
-        private const val MSG_UNDO_DONE = "되돌리기 완료 (교정 전 문장 복구)"
+        private const val MSG_UNDO_MOVED = "되돌리기 불가: 커서 이동됨"
+        private const val MSG_UNDO_DONE = "되돌리기 완료"
+        private const val MSG_CLIPBOARD_CLEARED = "클립보드 비움"
     }
 }

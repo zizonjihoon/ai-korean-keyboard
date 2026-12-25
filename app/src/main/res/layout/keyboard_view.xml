@@ -6,16 +6,19 @@
     android:background="@drawable/keyboard_bg"
     android:orientation="vertical">
 
-    <!-- 교정 상태 바 -->
+    <!-- 교정 상태 바 : 상태 메시지는 2줄까지 보이고(말줄임으로 원인이 가려지지 않음), 버튼은 [📋][되돌리기][문장 교정][⚙] -->
     <LinearLayout
         android:id="@+id/statusBar"
         android:layout_width="match_parent"
-        android:layout_height="40dp"
+        android:layout_height="wrap_content"
+        android:minHeight="40dp"
         android:background="@color/status_bar_bg"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingStart="8dp"
-        android:paddingEnd="4dp">
+        android:paddingTop="2dp"
+        android:paddingEnd="4dp"
+        android:paddingBottom="2dp">
 
         <TextView
             android:id="@+id/tvStatus"
@@ -23,10 +26,17 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:ellipsize="end"
-            android:singleLine="true"
-            android:text="수동 모드 · [문장 교정]을 누르세요"
+            android:includeFontPadding="false"
+            android:maxLines="2"
+            android:paddingEnd="2dp"
+            android:text="수동 모드 · [문장 교정]"
             android:textColor="@color/status_text"
-            android:textSize="12sp" />
+            android:textSize="11sp" />
+
+        <TextView
+            android:id="@+id/btnClip"
+            style="@style/StatusButton"
+            android:text="📋" />
 
         <TextView
             android:id="@+id/btnUndo"
@@ -47,5 +57,61 @@
     <include layout="@layout/panel_hangul" />
     <include layout="@layout/panel_english" />
     <include layout="@layout/panel_symbols" />
+
+    <!-- 클립보드 패널 (키보드 영역에 토글 표시; [📋] 로 열고 닫기/붙여넣기 후 자동 닫힘) -->
+    <LinearLayout
+        android:id="@+id/clipboardPanel"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/keyboard_bg"
+        android:orientation="vertical"
+        android:paddingLeft="8dp"
+        android:paddingTop="5dp"
+        android:paddingRight="8dp"
+        android:paddingBottom="5dp"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="32dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/tvClipboardTitle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:includeFontPadding="false"
+                android:text="📋 클립보드 (0)"
+                android:textColor="@color/primary_dark"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/btnClipClear"
+                style="@style/ClipPanelButton"
+                android:text="비우기" />
+
+            <TextView
+                android:id="@+id/btnClipClose"
+                style="@style/ClipPanelButton"
+                android:text="닫기" />
+        </LinearLayout>
+
+        <ScrollView
+            android:layout_width="match_parent"
+            android:layout_height="174dp"
+            android:layout_marginTop="4dp"
+            android:fillViewport="true"
+            android:scrollbars="vertical">
+
+            <LinearLayout
+                android:id="@+id/clipboardList"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+        </ScrollView>
+    </LinearLayout>
 
 </LinearLayout>

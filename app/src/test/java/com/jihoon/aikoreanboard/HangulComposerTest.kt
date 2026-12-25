@@ -1,7 +1,9 @@
 package com.jihoon.aikoreanboard
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HangulComposerTest {
@@ -106,6 +108,15 @@ class HangulComposerTest {
         assertEquals("한글", HangulComposer.mergeJamoText("ㅎㅏㄴㄱㅡㄹ"))
         assertEquals("안녕", HangulComposer.mergeJamoText("ㅇㅏㄴㄴㅕㅇ"))
         assertEquals("밥 먹었어", HangulComposer.mergeJamoText("ㅂㅏㅂ 먹었어"))
+    }
+
+    @Test
+    fun vowelJamoCheck_distinguishesVowelsFromConsonants() {
+        assertTrue(HangulComposer.isHangulVowelJamo('ㅏ'))
+        assertTrue(HangulComposer.isHangulVowelJamo('ㅣ'))
+        assertFalse(HangulComposer.isHangulVowelJamo('ㅎ'))
+        assertFalse(HangulComposer.isHangulVowelJamo('ㄹ'))
+        assertFalse(HangulComposer.isHangulVowelJamo('가'))
     }
 
     @Test

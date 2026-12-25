@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.view.Gravity
 import android.view.View
@@ -14,12 +16,13 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import java.util.concurrent.Executors
 
 /**
  * 설정 화면 (앱 런처 아이콘에서 열림).
  *
  * - 키보드 활성화 / 키보드 선택 바로가기
- * - Gemini API 키 저장 / 삭제
+ * - Gemini API 키 저장 / 삭제 + [연결 테스트] (실제 모델·키 확인)
  * - 교정 방식 안내 (수동 [문장 교정] 전용 모드)
  * - 내 단어장(오타 -> 수정어) 직접 등록 / 삭제 (SharedPreferences JSON 저장)
  */
@@ -35,6 +38,8 @@ class SettingsActivity : Activity() {
     private lateinit var etApiKey: EditText
     private lateinit var btnSaveKey: Button
     private lateinit var btnClearKey: Button
+    private lateinit var btnTestKey: Button
+    private lateinit var tvTestResult: TextView
     private lateinit var tvKeyStatus: TextView
 
     private lateinit var tvWordCount: TextView
@@ -44,6 +49,12 @@ class SettingsActivity : Activity() {
     private lateinit var wordListContainer: LinearLayout
 
     private lateinit var tvDefaultRules: TextView
+    private lateinit var tvDefaultRulesTitle: TextView
+
+    private val gemini = GeminiCorrectionClient()
+    private val testExecutor = Executors.newSingleThreadExecutor()
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var testing = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -58,6 +69,8 @@ class SettingsActivity : Activity() {
         etApiKey = findViewById(R.id.etApiKey)
         btnSaveKey = findViewById(R.id.btnSaveKey)
         btnClearKey = findViewById(R.id.btnClearKey)
+        btnTestKey = findViewById(R.id.btnTestKey)
+        tvTestResult = findViewById(R.id.tvTestResult)
         tvKeyStatus = findViewById(R.id.tvKeyStatus)
 
         tvWordCount = findViewById(R.id.tvWordCount)
@@ -67,6 +80,7 @@ class SettingsActivity : Activity() {
         wordListContainer = findViewById(R.id.wordListContainer)
 
         tvDefaultRules = findViewById(R.id.tvDefaultRules)
+        tvDefaultRulesTitle = findViewById(R.id.tvDefaultRulesTitle)
 
         // --- 키보드 활성화 / 선택 ---
         btnEnableKeyboard.setOnClickListener {
@@ -91,13 +105,21 @@ class SettingsActivity : Activity() {
         refreshKeyStatus()
         btnSaveKey.setOnClickListener { saveApiKey() }
         btnClearKey.setOnClickListener { clearApiKey() }
+        btnTestKey.setOnClickListener { runConnectionTest() }
 
         // --- 내 단어장 ---
         btnAddWord.setOnClickListener { addWord() }
         wordListContainer = findViewById(R.id.wordListContainer)
         refreshWordList()
 
+        tvDefaultRulesTitle.text = "5. 기본 오타 사전 (${OfflineSpellChecker.DEFAULT_RULES.size}개)"
         tvDefaultRules.text = OfflineSpellChecker.defaultRulesText()
+    }
+
+    override fun onDestroy() {
+        testExecutor.shutdownNow()
+        mainHandler.removeCallbacksAndMessages(null)
+        super.onDestroy()
     }
 
     override fun onResume() {
@@ -127,6 +149,54 @@ class SettingsActivity : Activity() {
         etApiKey.setText("")
         refreshKeyStatus()
         Toast.makeText(this, "저장된 API 키를 삭제했어요 ([문장 교정]은 1단계 오프라인 교정만 동작)", Toast.LENGTH_SHORT).show()
+    }
+
+    /**
+     * [연결 테스트]: 실제로 짧은 문장을 Gemini 에 교정시켜 키·모델이 유효한지 1초 안에 확인한다.
+     * 입력창에 방금 붙여넣은(아직 저장하지 않은) 키가 있으면 그 키를 우선 사용한다.
+     */
+    private fun runConnectionTest() {
+        if (testing) return
+        val key = etApiKey.text.toString().trim().ifEmpty { prefs.getApiKey() }
+        if (key.isEmpty()) {
+            tvTestResult.text = "⚠ 먼저 Gemini API 키를 입력하세요"
+            tvTestResult.setTextColor(Color.parseColor("#EF6C00"))
+            return
+        }
+        testing = true
+        btnTestKey.isEnabled = false
+        tvTestResult.text = "⏳ 연결 테스트 중..."
+        tvTestResult.setTextColor(Color.parseColor("#607D8B"))
+        val startedAt = System.currentTimeMillis()
+        testExecutor.execute {
+            val result = gemini.testConnection(key)
+            val elapsedMs = System.currentTimeMillis() - startedAt
+            mainHandler.post {
+                if (isFinishing || isDestroyed) return@post
+                testing = false
+                btnTestKey.isEnabled = true
+                when (result) {
+                    is CorrectionResult.Success -> {
+                        tvTestResult.text =
+                            "✅ 연결 성공: ${result.model} (${elapsedMs}ms)\n“${result.text}”"
+                        tvTestResult.setTextColor(Color.parseColor("#2E7D32"))
+                    }
+
+                    is CorrectionResult.Error -> {
+                        val http = if (result.httpStatus > 0) " (HTTP ${result.httpStatus})" else ""
+                        val hint = when {
+                            result.httpStatus == 403 || result.reason.contains("키 확인") ->
+                                "\nAI Studio 에서 발급한 키를 다시 복사해 주세요."
+                            result.reason.contains("모델") ->
+                                "\n이 앱의 모델명이 2026-12 기준 종료되었을 수 있습니다."
+                            else -> ""
+                        }
+                        tvTestResult.text = "❌ 연결 실패: ${result.reason}$http$hint"
+                        tvTestResult.setTextColor(Color.parseColor("#C62828"))
+                    }
+                }
+            }
+        }
     }
 
     private fun refreshKeyStatus() {

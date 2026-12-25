@@ -3,7 +3,7 @@ package com.jihoon.aikoreanboard
 /**
  * 1단계 오프라인 오타 교정기.
  *
- * - 기본 오타 사전 15개 (단어/구문)
+ * - 기본 오타 사전 18개 (v1.1 의 15개 + v1.2 보강 3개: 키버드→키보드, 앝아→같아, 또란→또한)
  * - 설정 화면에서 등록한 '내 단어장' (기본 사전보다 우선)
  * - 자모 분리 입력 합치기 (예: "ㅂㅏㅂ" -> "밥")
  * - 한영 전환 실수 변환 (예: "dkssud" -> "안녕")
@@ -70,10 +70,17 @@ class OfflineSpellChecker(
         }
 
         // 2) 자모 분리 합치기: "ㅂㅏㅂ" -> "밥"
+        //    'ㅎㄹ' 같은 부분 자모(모음 없음)나 'ㄱㅏㄴㄱ' 처럼 일부만 음절이 되는 경우는
+        //    결과가 완성된 한글 음절로만 이루어졌을 때에만 교정한다(반쪽 자모 문자열을 만들지 않음).
         if (word.any { HangulComposer.isCompatibilityJamo(it) }) {
-            val merged = HangulComposer.mergeJamoText(word)
-            if (merged != word && merged.any { HangulComposer.isHangulSyllable(it) }) {
-                return merged
+            val hasVowel = word.any { HangulComposer.isHangulVowelJamo(it) }
+            if (hasVowel) {
+                val merged = HangulComposer.mergeJamoText(word)
+                if (merged != word && merged.isNotEmpty() &&
+                    merged.all { HangulComposer.isHangulSyllable(it) }
+                ) {
+                    return merged
+                }
             }
         }
 
@@ -150,8 +157,8 @@ class OfflineSpellChecker(
         word.isNotEmpty() && word.all { it in 'a'..'z' || it in 'A'..'Z' }
 
     companion object {
-        /** 사용자 요청 기본 오타 사전 15개. */
-        val DEFAULT_RULES: List<Pair<String, String>> = listOf(
+        /** v1.1 까지의 기본 오타 사전 15개. */
+        val BASE_RULES: List<Pair<String, String>> = listOf(
             "내다" to "내가",
             "헨즈천" to "핸드폰",
             "ㅎ내드촌" to "핸드폰",
@@ -168,6 +175,16 @@ class OfflineSpellChecker(
             "됬어" to "됐어",
             "할께" to "할게"
         )
+
+        /** v1.2 에서 실제 사용자 스크린샷 문장에서 확인한 오타 3개를 보강. */
+        val EXTRA_RULES: List<Pair<String, String>> = listOf(
+            "키버드" to "키보드",
+            "앝아" to "같아",
+            "또란" to "또한"
+        )
+
+        /** 기본 오타 사전 = 기존 15개 + v1.2 보강 3개 (총 18개). */
+        val DEFAULT_RULES: List<Pair<String, String>> = BASE_RULES + EXTRA_RULES
 
         fun defaultRulesText(): String =
             DEFAULT_RULES.joinToString("\n") { "• ${it.first}  →  ${it.second}" }
