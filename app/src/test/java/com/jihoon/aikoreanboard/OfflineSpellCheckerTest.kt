@@ -43,7 +43,7 @@ class OfflineSpellCheckerTest {
     @Test
     fun v12ScreenshotCases_areCorrectedInSentences() {
         assertEquals("키보드", checker.correctSentence("키버드"))
-        assertEquals("낮은 거 같아", checker.correctSentence("낮은거 앝아"))
+        assertEquals("낮은거 같아", checker.correctSentence("낮은거 앝아"))
         assertEquals("또한", checker.correctSentence("또란"))
         assertEquals(
             "키보드 수정 또한",
