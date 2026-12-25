@@ -8,65 +8,69 @@
     android:paddingTop="3dp"
     android:paddingBottom="3dp">
 
+    <!-- 상단 숫자줄 (삼성 키보드와 동일한 10열 1 2 3 4 5 6 7 8 9 0 · 40dp) -->
+    <include layout="@layout/row_numbers" />
+
+    <!-- 비밀번호에 자주 쓰는 특수문자 10개를 맨 윗줄에 1탭으로 배치 -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="54dp"
+        android:layout_height="50dp"
         android:orientation="horizontal">
     <TextView
         android:id="@+id/sym_0"
         style="@style/KeyBase"
         android:tag="sym"
-        android:text="1" />
+        android:text="!" />
     <TextView
         android:id="@+id/sym_1"
         style="@style/KeyBase"
         android:tag="sym"
-        android:text="2" />
+        android:text="@" />
     <TextView
         android:id="@+id/sym_2"
         style="@style/KeyBase"
         android:tag="sym"
-        android:text="3" />
+        android:text="#" />
     <TextView
         android:id="@+id/sym_3"
         style="@style/KeyBase"
         android:tag="sym"
-        android:text="4" />
+        android:text="$" />
     <TextView
         android:id="@+id/sym_4"
         style="@style/KeyBase"
         android:tag="sym"
-        android:text="5" />
+        android:text="%" />
     <TextView
         android:id="@+id/sym_5"
         style="@style/KeyBase"
         android:tag="sym"
-        android:text="6" />
+        android:text="^" />
     <TextView
         android:id="@+id/sym_6"
         style="@style/KeyBase"
         android:tag="sym"
-        android:text="7" />
+        android:text="&amp;" />
     <TextView
         android:id="@+id/sym_7"
         style="@style/KeyBase"
         android:tag="sym"
-        android:text="8" />
+        android:text="*" />
     <TextView
         android:id="@+id/sym_8"
         style="@style/KeyBase"
         android:tag="sym"
-        android:text="9" />
+        android:text="(" />
     <TextView
         android:id="@+id/sym_9"
         style="@style/KeyBase"
         android:tag="sym"
-        android:text="0" />
+        android:text=")" />
     </LinearLayout>
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="54dp"
+        android:layout_height="50dp"
         android:orientation="horizontal">
     <TextView
         android:id="@+id/sym_10"
@@ -107,160 +111,104 @@
         android:id="@+id/sym_17"
         style="@style/KeyBase"
         android:tag="sym"
-        android:text="(" />
+        android:text="[" />
     <TextView
         android:id="@+id/sym_18"
         style="@style/KeyBase"
         android:tag="sym"
-        android:text=")" />
+        android:text="]" />
     <TextView
         android:id="@+id/sym_19"
         style="@style/KeyBase"
         android:tag="sym"
-        android:text="@" />
+        android:text="&lt;" />
     </LinearLayout>
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="54dp"
+        android:layout_height="50dp"
         android:orientation="horizontal">
     <TextView
         android:id="@+id/sym_20"
         style="@style/KeyBase"
         android:tag="sym"
-        android:text="#" />
+        android:text="&gt;" />
     <TextView
         android:id="@+id/sym_21"
         style="@style/KeyBase"
         android:tag="sym"
-        android:text="$" />
+        android:text='"' />
     <TextView
         android:id="@+id/sym_22"
         style="@style/KeyBase"
         android:tag="sym"
-        android:text="%" />
+        android:text="'" />
     <TextView
         android:id="@+id/sym_23"
         style="@style/KeyBase"
         android:tag="sym"
-        android:text="^" />
+        android:text="`" />
     <TextView
         android:id="@+id/sym_24"
         style="@style/KeyBase"
         android:tag="sym"
-        android:text="&amp;" />
+        android:text="~" />
     <TextView
         android:id="@+id/sym_25"
         style="@style/KeyBase"
         android:tag="sym"
-        android:text="*" />
+        android:text="?" />
     <TextView
         android:id="@+id/sym_26"
         style="@style/KeyBase"
         android:tag="sym"
-        android:text="[" />
+        android:text="₩" />
     <TextView
         android:id="@+id/sym_27"
         style="@style/KeyBase"
         android:tag="sym"
-        android:text="]" />
-    <TextView
-        android:id="@+id/sym_28"
-        style="@style/KeyBase"
-        android:tag="sym"
-        android:text="&lt;" />
-    <TextView
-        android:id="@+id/sym_29"
-        style="@style/KeyBase"
-        android:tag="sym"
-        android:text="&gt;" />
-    </LinearLayout>
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="54dp"
-        android:orientation="horizontal">
-    <TextView
-        android:id="@+id/sym_30"
-        style="@style/KeyBase"
-        android:tag="sym"
-        android:text='"' />
-    <TextView
-        android:id="@+id/sym_31"
-        style="@style/KeyBase"
-        android:tag="sym"
-        android:text="'" />
-    <TextView
-        android:id="@+id/sym_32"
-        style="@style/KeyBase"
-        android:tag="sym"
-        android:text="`" />
-    <TextView
-        android:id="@+id/sym_33"
-        style="@style/KeyBase"
-        android:tag="sym"
-        android:text="~" />
-    <TextView
-        android:id="@+id/sym_34"
-        style="@style/KeyBase"
-        android:tag="sym"
-        android:text="!" />
-    <TextView
-        android:id="@+id/sym_35"
-        style="@style/KeyBase"
-        android:tag="sym"
-        android:text="?" />
-    <TextView
-        android:id="@+id/sym_36"
-        style="@style/KeyBase"
-        android:tag="sym"
-        android:text="₩" />
-    <TextView
-        android:id="@+id/sym_37"
-        style="@style/KeyBase"
-        android:tag="sym"
         android:text="," />
     <TextView
-        android:id="@+id/sym_38"
+        android:id="@+id/sym_28"
         style="@style/KeyBase"
         android:tag="sym"
         android:text="." />
     <TextView
         android:id="@+id/sym_backspace"
         style="@style/KeySpecial"
-        android:layout_weight="1.3"
+        android:layout_weight="1.5"
         android:tag="backspace"
         android:text="⌫" />
     </LinearLayout>
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="54dp"
+        android:layout_height="50dp"
         android:orientation="horizontal">
     <TextView
         android:id="@+id/sym_mode_back"
         style="@style/KeySpecial"
-        android:layout_weight="1.2"
+        android:layout_weight="1.25"
         android:tag="mode_back"
         android:text="ABC" />
     <TextView
         android:id="@+id/sym_lang"
         style="@style/KeySpecial"
-        android:layout_weight="1.2"
+        android:layout_weight="1.25"
         android:tag="lang"
         android:text="한/영" />
     <TextView
         android:id="@+id/sym_space"
         style="@style/KeyBase"
-        android:layout_weight="4"
+        android:layout_weight="3.4"
         android:tag="space"
         android:text=" " />
     <TextView
         android:id="@+id/sym_enter"
         style="@style/KeyAccent"
-        android:layout_weight="1.4"
+        android:layout_weight="1.5"
         android:tag="enter"
-        android:text="↵" />
+        android:text="엔터" />
     </LinearLayout>
 
 </LinearLayout>

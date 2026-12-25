@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 삼성 키보드와 동일한 상단 숫자줄 (한글·영문·기호 패널 공용)
+     짧게 탭하면 숫자가 즉시 입력된다 (tag "num:1" ~ "num:0" -> ACTION_DOWN 즉시 입력) -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="40dp"
+    android:orientation="horizontal">
+
+    <TextView
+        style="@style/KeyNumber"
+        android:tag="num:1"
+        android:text="1" />
+
+    <TextView
+        style="@style/KeyNumber"
+        android:tag="num:2"
+        android:text="2" />
+
+    <TextView
+        style="@style/KeyNumber"
+        android:tag="num:3"
+        android:text="3" />
+
+    <TextView
+        style="@style/KeyNumber"
+        android:tag="num:4"
+        android:text="4" />
+
+    <TextView
+        style="@style/KeyNumber"
+        android:tag="num:5"
+        android:text="5" />
+
+    <TextView
+        style="@style/KeyNumber"
+        android:tag="num:6"
+        android:text="6" />
+
+    <TextView
+        style="@style/KeyNumber"
+        android:tag="num:7"
+        android:text="7" />
+
+    <TextView
+        style="@style/KeyNumber"
+        android:tag="num:8"
+        android:text="8" />
+
+    <TextView
+        style="@style/KeyNumber"
+        android:tag="num:9"
+        android:text="9" />
+
+    <TextView
+        style="@style/KeyNumber"
+        android:tag="num:0"
+        android:text="0" />
+</LinearLayout>

@@ -57,6 +57,8 @@
     <include layout="@layout/panel_hangul" />
     <include layout="@layout/panel_english" />
     <include layout="@layout/panel_symbols" />
+    <!-- 숫자·전화번호·PIN 입력란 전용 3×4 숫자 키패드 -->
+    <include layout="@layout/panel_numpad" />
 
     <!-- 클립보드 패널 (키보드 영역에 토글 표시; [📋] 로 열고 닫기/붙여넣기 후 자동 닫힘) -->
     <LinearLayout

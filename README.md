@@ -1,8 +1,10 @@
-# ⌨️ AI 한글 키보드 (AI Korean Keyboard) · v1.2
+# ⌨️ AI 한글 키보드 (AI Korean Keyboard) · v1.3
 
 갤럭시(Android)용 **수동 [문장 교정] 2단계 한글 오타 교정 키보드**입니다.
 PC 없이 **핸드폰 브라우저만으로** GitHub Actions에서 디버그 APK를 내려받아 바로 설치할 수 있습니다.
 
+- **삼성 키보드식 배열·비율** — 한글·영문·기호 패널 맨 위에 상단 숫자줄(`1 2 3 4 5 6 7 8 9 0`), 하단 행 `[!#1] / [한/영] / [,] / [스페이스] / [.] / [엔터]`, One UI 라이트 톤(쿨그레이 바탕 `#E8EAED` + 순백 키 + 은은한 하단 섀도)
+- **비밀번호·숫자 자동 최적화** — 비밀번호/이메일 입력란은 영문 QWERTY + 상단 숫자줄로 열고 `[!#1]` 첫 줄에 비밀번호용 특수문자(`! @ # $ % ^ & * ( ) - _ = +` 등)를 1탭 배치. 숫자·전화번호·PIN 입력란은 3×4 숫자 키패드(`1 2 3 / 4 5 6 / 7 8 9 / *·- 0 ⌫` + 완료/엔터)를 자동으로 띄웁니다
 - **입력 중 자동 검사 없음** — 타자·스페이스·문장부호·엔터를 눌러도 오타 검사·정규식·Gemini 호출·debounce 예약을 전혀 하지 않고 글자 입력만 즉시 처리합니다.
 - **1단계 (오프라인, 즉시)** — 상단 **[문장 교정]**을 누르면 커서 앞 문장을 규칙 기반으로 먼저 교정해 바로 적용
 - **2단계 (Gemini, 선택)** — API 키가 있으면 1단계 결과를 `gemini-3.5-flash-lite`(실패 시 다른 Gemini 3 Flash 계열로 자동 폴백)로 문맥 교정. 실패하면 이유를 상태 바에 그대로 표시하고 1단계 결과를 유지
@@ -13,6 +15,17 @@ PC 없이 **핸드폰 브라우저만으로** GitHub Actions에서 디버그 APK
 
 - 저장소: <https://github.com/zizonjihoon/ai-korean-keyboard>
 - Actions: <https://github.com/zizonjihoon/ai-korean-keyboard/actions>
+
+### v1.3 변경사항 (versionCode 4)
+
+- **고정 디버그 키스토어 도입** : `app/fixed-debug.keystore` (alias `androiddebugkey`, 비밀번호 `android`, 10,000일 유효)를 저장소에 포함하고 `app/build.gradle.kts` 의 `debug` signingConfig 가 이 파일을 쓰도록 고정 → **워크플로 수정 없이** 앞으로의 모든 Actions 빌드가 같은 인증서로 서명됩니다
+  - v1.2 → v1.3 은 이전 임시 키와 서명이 달라 **이번 한 번만** 앱 제거 후 재설치가 필요합니다(저장된 API 키·내 단어장은 초기화됨)
+  - **v1.3 → v1.4+ 부터는 삭제 없이 덮어쓰기 업데이트**가 가능합니다
+- **상단 숫자줄** : 한글·영문·기호 패널 맨 위에 삼성 키보드와 같은 10열 숫자 행(40dp) — 짧게 탭하면 숫자 즉시 입력, 문자행은 50dp
+- **비밀번호 입력란** : 영문 QWERTY + 상단 숫자줄로 자동으로 열고, `[!#1]` 기호 패널 첫 줄에 `! @ # $ % ^ & * ( )` · 둘째 줄에 `- _ = + / : ; [ ] <` 를 1탭으로 배치. `[문장 교정]`/AI 전송은 기존대로 꺼짐
+- **숫자·전화번호·PIN 입력란** : 3×4 숫자 키패드(`panel_numpad.xml`) 자동 표시 — `1 2 3 / 4 5 6 / 7 8 9 / *·- 0 ⌫` + 완료(엔터). 전화번호 입력란이면 왼쪽 아래 키가 `*`, 숫자 입력란이면 `-`
+- **삼성 One UI 라이트 톤 스타일** : 바탕 `#E8EAED`, 순백 키(`#FFFFFF`), 살짝 짙은 기능 키(`#D3D6DC`), 10dp 라운드·은은한 하단 섀도, `sans-serif-medium` 폰트. Shift·백스페이스 1.5 : 문자 7키 : 1.5 비율로 상단 10열과 정렬, 하단 행은 `[!#1]` / `[한/영]` / `[,]` / `[스페이스]` / `[.]` / `[엔터]`
+- v1.2 장점(데드존 제거, `ACTION_DOWN` 즉시 입력, 롱프레스 7키 40dp 허용+12ms 진동+미리보기, 백스페이스 즉시+연속 삭제, `[📋]` 클립보드 20개, `[되돌리기]`, 수동 `[문장 교정]`, Gemini 폴백 체인, `[연결 테스트]`)은 100% 유지
 
 ### v1.2 변경사항 (versionCode 3)
 
@@ -36,7 +49,7 @@ PC 없이 **핸드폰 브라우저만으로** GitHub Actions에서 디버그 APK
 4. 다운로드 폴더에서 압축을 풀면 **`app-debug.apk`**가 나옵니다. 눌러서 설치합니다.
    - 처음이라면 "출처를 알 수 없는 앱 설치"를 허용해 주세요(브라우저 또는 내 파일 앱).
    - 서명은 **디버그 서명**이라 플레이 스토어 배포용이 아닙니다. 본인 폰 테스트용입니다.
-   - 각 Actions 빌드는 새 임시 디버그 키로 서명되므로, 이전 버전이 설치돼 있으면 **서명 충돌**이 납니다. 앱을 제거한 뒤 새 APK를 설치해 주세요(저장된 API 키·내 단어장은 초기화됨).
+   - v1.3부터는 **고정 디버그 키스토어**(`app/fixed-debug.keystore`)로 서명되므로, v1.2 이전 버전이 설치돼 있으면 서명 충돌이 납니다. **이번 v1.3만 앱을 제거한 뒤** 새 APK를 설치해 주세요(저장된 API 키·내 단어장은 초기화됨). **v1.3 → v1.4 이후는 삭제 없이 덮어쓰기 설치**가 됩니다.
 
 > Actions 실행이 필요할 때는 저장소의 **Actions → Build Debug APK → Run workflow**를 누르면 새로 빌드됩니다. `main` 브랜치에 push할 때도 자동으로 빌드됩니다.
 
@@ -63,10 +76,12 @@ PC 없이 **핸드폰 브라우저만으로** GitHub Actions에서 디버그 APK
 - **길게 누르기(롱프레스, 270ms)**: ㄱ→ㄲ, ㄷ→ㄸ, ㅂ→ㅃ, ㅅ→ㅆ, ㅈ→ㅉ, ㅐ→ㅒ, ㅔ→ㅖ — 짧은 진동과 미리보기 팝업이 뜨고, 손을 떼도 일반 자음이 중복 입력되지 않습니다
 - **한/영**: 한글 두벌식 ↔ 영문 QWERTY (영문 모드에서 `dkssud`처럼 치고 [문장 교정]을 누르면 `안녕`으로 변환)
 - **⇧ Shift**: ㄲ/ㄸ/ㅃ/ㅆ/ㅉ/ㅒ/ㅖ
-- **123**: 숫자/기호 자판, **ABC**로 글자 자판 복귀
+- **상단 숫자줄**: `1 2 3 4 5 6 7 8 9 0` — 한글·영문·기호 패널 어디서나 짧게 탭하면 숫자가 바로 입력됩니다
+- **!#1**: 숫자/기호 자판(첫 줄이 비밀번호용 특수문자 `! @ # $ % ^ & * ( )`), **ABC**로 글자 자판 복귀
+- **숫자 키패드**: 숫자·전화번호·PIN 입력란을 누르면 자동으로 3×4 키패드가 뜹니다(`*·-` 키는 전화번호면 `*`, 숫자면 `-`)
 - **⌫ 백스페이스**: 누르는 순간 바로 삭제, 한글 조합 중이면 자모 단위로 삭제, 360ms 이상 누르면 50ms 간격 연속 삭제
-- **↵ 엔터**: 입력창의 editor action(검색/전송 등) 처리, 없으면 줄바꿈
-- 🔒 **비밀번호/PIN/숫자 입력란**에서는 문장 교정과 AI 전송이 자동으로 막힙니다.
+- **엔터**: 입력창의 editor action(검색/전송 등) 처리, 없으면 줄바꿈. 숫자 키패드의 완료 키는 입력창 action 에 맞춰 `완료`/`이동`/`검색`/`보내기` 등으로 바뀝니다
+- 🔒 **비밀번호·이메일/PIN/숫자/전화번호 입력란**에서는 문장 교정과 AI 전송이 자동으로 막힙니다.
 
 ## 📚 5. 기본 오타 사전 (18개)
 
@@ -103,7 +118,7 @@ PC 없이 **핸드폰 브라우저만으로** GitHub Actions에서 디버그 APK
 
 - 1단계 교정과 클립보드 패널은 전부 기기 안에서 처리됩니다(복사 기록은 기기 SharedPreferences 에 최대 20개만 저장, [비우기]로 삭제).
 - 2단계는 **[문장 교정]·[연결 테스트]를 눌렀고 API 키가 저장되어 있을 때만** Google `generativelanguage.googleapis.com` (`gemini-3.5-flash-lite` 등)에 커서 앞 문장을 전송합니다.
-- 비밀번호/PIN/숫자/전화번호 입력란에서는 2단계 전송과 교정을 하지 않습니다.
+- 비밀번호·이메일/PIN/숫자/전화번호 입력란에서는 2단계 전송과 교정을 하지 않습니다.
 - API 키는 앱 내부 SharedPreferences에 저장되며, APK를 남에게 공유할 때는 키가 들어 있는지 확인하세요.
 
 ## 🛠️ 7. 개발 · 빌드
@@ -115,8 +130,15 @@ app/src/main/java/com/jihoon/aikoreanboard/
   GeminiCorrectionClient.kt  2단계 Gemini REST 호출 + 모델 폴백 체인 + CorrectionResult(Success/Error)
   KeyboardPrefs.kt           API 키 / 내 단어장 / 클립보드 히스토리(JSON)
   AiKoreanImeService.kt      InputMethodService 핵심 (즉시 입력 터치, 롱프레스, 백스페이스, 클립보드 패널, [문장 교정], 되돌리기)
+  FieldKindPolicy.kt         입력 필드 종류 판별 (숫자/전화번호/PIN → 숫자 키패드, 비밀번호/이메일 → 영문 QWERTY + 교정 꺼짐)
   SettingsActivity.kt        설정 화면 (+ [연결 테스트])
-.github/workflows/build-apk.yml   GitHub Actions 디버그 APK 빌드
+app/src/main/res/layout/
+  keyboard_view.xml          상태 바 + 패널 include
+  panel_hangul.xml / panel_english.xml / panel_symbols.xml   문자·기호 패널 (상단 숫자줄 include)
+  row_numbers.xml            공용 상단 숫자줄 1~0 (40dp)
+  panel_numpad.xml           숫자·전화번호·PIN 전용 3×4 숫자 키패드
+app/fixed-debug.keystore     고정 디버그 키스토어 (alias androiddebugkey / 비밀번호 android)
+.github/workflows/build-apk.yml   GitHub Actions 디버그 APK 빌드 (수정 금지)
 ```
 
 - `minSdk 26` / `targetSdk 34` / Kotlin DSL Gradle / Android Gradle Plugin 8.5.2 / Kotlin 2.0.20
@@ -128,10 +150,11 @@ app/src/main/java/com/jihoon/aikoreanboard/
 - `HangulComposerTest` — 두벌식 조합(`dkssud`→`안녕`), 겹받침 분리, 자모 단위 백스페이스, 자모 합치기(`ㅂㅏㅂ`→`밥`), 영타 변환, 롱프레스 쌍자음 매핑, 모음 자모 판별
 - `OfflineSpellCheckerTest` — 기본 15개 + 보강 3개(총 18개), 구문 매칭, 어절 경계, 부분 자모(`ㅎㄹ`) 보호, 내 단어장 우선, 영타→한글, 문장 교정
 - `GeminiCorrectionClientTest` — 모델 폴백 체인(현재 안정 모델명), v1beta 엔드포인트, HTTP 오류 사유 매핑(400/403/404/429/5xx), 400 잘못된 키 본문 판별, 폴백 가능 여부, 빈 키 오류
+- `FieldKindPolicyTest` — 숫자/전화번호/PIN 판별, 비밀번호·웹 비밀번호·이메일 판별, 교정 꺼짐 판정, 숫자 키패드 보조 키(`*`/`-`)
 
 ## ⚠️ 알려진 제한
 
-- 디버그 서명 APK입니다(정식 배포 전에는 release 키 필요).
+- 디버그 서명 APK입니다(정식 배포 전에는 release 키 필요). v1.3부터 `app/fixed-debug.keystore` 로 고정 서명되어 다음 버전부터 덮어쓰기 업데이트가 됩니다.
 - Gemini 무료 키는 모델별 분당 요청 수 제한이 있어, 아주 빠르게 여러 번 [문장 교정]을 누르면 `오류 429(한도 초과) → 오프라인 교정`으로 표시될 수 있습니다(이때 다른 모델로 자동 폴백을 시도합니다).
 - Gemini 모델 체인이 바뀌면 `GeminiCorrectionClient.MODEL_CHAIN`만 고치면 됩니다.
 - 클립보드 히스토리는 키보드 서비스가 살아 있는 동안 복사된 내용만 모읍니다(Android 10+ 정책상 기본 IME 만 클립보드를 읽을 수 있음).

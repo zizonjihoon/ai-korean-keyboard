@@ -3,16 +3,23 @@
     <color name="primary">#37474F</color>
     <color name="primary_dark">#263238</color>
     <color name="accent">#00897B</color>
-    <color name="keyboard_bg">#DDE3E8</color>
-    <color name="key_text">#263238</color>
+    <color name="accent_pressed">#00695C</color>
+    <!-- 삼성 키보드(One UI 라이트) 톤 : 밝은 쿨그레이 바탕 + 순백 키 + 은은한 하단 섀도 -->
+    <color name="keyboard_bg">#E8EAED</color>
+    <color name="key_text">#1F2023</color>
+    <color name="key_number_text">#33373D</color>
     <color name="status_bar_bg">#263238</color>
     <color name="status_text">#ECEFF1</color>
     <color name="settings_bg">#F2F5F6</color>
     <color name="muted_text">#607D8B</color>
     <color name="key_normal">#FFFFFF</color>
-    <color name="key_pressed">#B0BEC5</color>
-    <color name="key_stroke">#B0BEC5</color>
-    <color name="key_special">#CFD8DC</color>
-    <color name="key_special_pressed">#90A4AE</color>
+    <color name="key_pressed">#D7DAE0</color>
+    <color name="key_shadow">#C9CDD4</color>
+    <color name="key_stroke">#00000000</color>
+    <color name="key_special">#D3D6DC</color>
+    <color name="key_special_pressed">#B9BEC6</color>
+    <color name="key_special_shadow">#C0C5CC</color>
+    <color name="key_special_text">#33373D</color>
+    <color name="key_accent_shadow">#00665C</color>
     <color name="card_bg">#FFFFFF</color>
 </resources>

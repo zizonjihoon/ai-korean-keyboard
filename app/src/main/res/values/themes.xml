@@ -10,13 +10,15 @@
         <item name="android:windowBackground">@color/settings_bg</item>
     </style>
 
-    <!-- 일반 글쇠 : layout_margin 을 없애 키 사이 데드존을 없앴다 (시각적 간격은 key_bg drawable 의 inset) -->
+    <!-- 일반 글쇠 : layout_margin 없이 키 View 가 빈틈없이 맞닿는다(데드존 없음).
+         시각적 간격·라운드·하단 섀도는 key_bg drawable 이 담당한다. -->
     <style name="KeyBase">
         <item name="android:layout_width">0dp</item>
         <item name="android:layout_height">match_parent</item>
         <item name="android:layout_weight">1</item>
         <item name="android:gravity">center</item>
-        <item name="android:textSize">20sp</item>
+        <item name="android:textSize">21sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
         <item name="android:textColor">@color/key_text</item>
         <item name="android:background">@drawable/key_bg</item>
         <item name="android:clickable">true</item>
@@ -24,17 +26,33 @@
         <item name="android:includeFontPadding">false</item>
     </style>
 
-    <!-- 기능 글쇠 (Shift, 백스페이스, 123, 한/영) -->
-    <style name="KeySpecial" parent="KeyBase">
-        <item name="android:background">@drawable/key_special_bg</item>
-        <item name="android:textSize">14sp</item>
+    <!-- 상단 숫자줄(1 2 3 4 5 6 7 8 9 0) : 40dp 행에 들어가는 작은 숫자 글쇠 -->
+    <style name="KeyNumber" parent="KeyBase">
+        <item name="android:textSize">17sp</item>
+        <item name="android:textColor">@color/key_number_text</item>
     </style>
 
-    <!-- 강조 글쇠 (엔터) -->
+    <!-- 기능 글쇠 (Shift, 백스페이스, !#1, 한/영) -->
+    <style name="KeySpecial" parent="KeyBase">
+        <item name="android:background">@drawable/key_special_bg</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:textColor">@color/key_special_text</item>
+    </style>
+
+    <!-- 강조 글쇠 (엔터 / 완료) -->
     <style name="KeyAccent" parent="KeyBase">
         <item name="android:background">@drawable/key_accent_bg</item>
         <item name="android:textSize">16sp</item>
         <item name="android:textColor">#FFFFFF</item>
+    </style>
+
+    <!-- 숫자 키패드(3×4) 전용 글쇠 : 3열뿐이라 글자를 크게 -->
+    <style name="KeyNumPad" parent="KeyBase">
+        <item name="android:textSize">23sp</item>
+    </style>
+
+    <style name="KeyNumPadSpecial" parent="KeySpecial">
+        <item name="android:textSize">20sp</item>
     </style>
 
     <!-- 상태 바 버튼 [📋], [되돌리기], [문장 교정], [⚙] -->

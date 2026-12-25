@@ -7,9 +7,12 @@
     android:paddingTop="3dp"
     android:paddingBottom="3dp">
 
+    <!-- 상단 숫자줄 (삼성 키보드와 동일한 10열 1 2 3 4 5 6 7 8 9 0 · 40dp) -->
+    <include layout="@layout/row_numbers" />
+
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="54dp"
+        android:layout_height="50dp"
         android:orientation="horizontal">
     <TextView
         android:id="@+id/ko_q"
@@ -65,7 +68,7 @@
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="54dp"
+        android:layout_height="50dp"
         android:orientation="horizontal">
     <TextView
         android:id="@+id/ko_a"
@@ -114,14 +117,15 @@
         android:text="ㅣ" />
     </LinearLayout>
 
+    <!-- Shift 1.5 : 문자 7키 : 백스페이스 1.5 -> 상단 숫자줄 10열과 폭이 맞는다 -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="54dp"
+        android:layout_height="50dp"
         android:orientation="horizontal">
     <TextView
         android:id="@+id/ko_shift"
         style="@style/KeySpecial"
-        android:layout_weight="1.4"
+        android:layout_weight="1.5"
         android:tag="shift"
         android:text="⇧" />
     <TextView
@@ -162,51 +166,52 @@
     <TextView
         android:id="@+id/ko_backspace"
         style="@style/KeySpecial"
-        android:layout_weight="1.4"
+        android:layout_weight="1.5"
         android:tag="backspace"
         android:text="⌫" />
     </LinearLayout>
 
+    <!-- 하단 행 : [!#1] / [한/영] / [,] / [스페이스] / [.] / [엔터] (삼성식 균형) -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="54dp"
+        android:layout_height="50dp"
         android:orientation="horizontal">
     <TextView
         android:id="@+id/ko_mode_num"
         style="@style/KeySpecial"
-        android:layout_weight="1.2"
+        android:layout_weight="1.25"
         android:tag="mode_num"
-        android:text="123" />
+        android:text="!#1" />
     <TextView
         android:id="@+id/ko_lang"
         style="@style/KeySpecial"
-        android:layout_weight="1.2"
+        android:layout_weight="1.25"
         android:tag="lang"
         android:text="한/영" />
     <TextView
         android:id="@+id/ko_comma"
         style="@style/KeyBase"
-        android:layout_weight="0.8"
+        android:layout_weight="0.85"
         android:tag="punct"
         android:text="," />
     <TextView
         android:id="@+id/ko_space"
         style="@style/KeyBase"
-        android:layout_weight="3"
+        android:layout_weight="3.4"
         android:tag="space"
         android:text=" " />
     <TextView
         android:id="@+id/ko_period"
         style="@style/KeyBase"
-        android:layout_weight="0.8"
+        android:layout_weight="0.85"
         android:tag="punct"
         android:text="." />
     <TextView
         android:id="@+id/ko_enter"
         style="@style/KeyAccent"
-        android:layout_weight="1.4"
+        android:layout_weight="1.5"
         android:tag="enter"
-        android:text="↵" />
+        android:text="엔터" />
     </LinearLayout>
 
 </LinearLayout>

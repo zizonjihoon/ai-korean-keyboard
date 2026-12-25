@@ -1,19 +1,40 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 강조 키(엔터/완료) : 삼성 키보드의 컬러 엔터 키 느낌 + 은은한 하단 섀도 -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_pressed="true">
-        <inset android:insetLeft="1.5dp" android:insetTop="1.5dp" android:insetRight="1.5dp" android:insetBottom="1.5dp">
-            <shape android:shape="rectangle">
-                <solid android:color="#00695C" />
-                <corners android:radius="8dp" />
-            </shape>
+        <inset android:insetLeft="2dp" android:insetTop="2dp" android:insetRight="2dp" android:insetBottom="2.5dp">
+            <layer-list>
+                <item>
+                    <shape android:shape="rectangle">
+                        <solid android:color="@color/key_accent_shadow" />
+                        <corners android:radius="10dp" />
+                    </shape>
+                </item>
+                <item android:bottom="1.5dp">
+                    <shape android:shape="rectangle">
+                        <solid android:color="@color/accent_pressed" />
+                        <corners android:radius="10dp" />
+                    </shape>
+                </item>
+            </layer-list>
         </inset>
     </item>
     <item>
-        <inset android:insetLeft="1.5dp" android:insetTop="1.5dp" android:insetRight="1.5dp" android:insetBottom="1.5dp">
-            <shape android:shape="rectangle">
-                <solid android:color="@color/accent" />
-                <corners android:radius="8dp" />
-            </shape>
+        <inset android:insetLeft="2dp" android:insetTop="2dp" android:insetRight="2dp" android:insetBottom="2.5dp">
+            <layer-list>
+                <item>
+                    <shape android:shape="rectangle">
+                        <solid android:color="@color/key_accent_shadow" />
+                        <corners android:radius="10dp" />
+                    </shape>
+                </item>
+                <item android:bottom="1.5dp">
+                    <shape android:shape="rectangle">
+                        <solid android:color="@color/accent" />
+                        <corners android:radius="10dp" />
+                    </shape>
+                </item>
+            </layer-list>
         </inset>
     </item>
 </selector>

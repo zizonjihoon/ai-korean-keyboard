@@ -26,9 +26,17 @@ import java.util.ArrayDeque
 import java.util.concurrent.Executors
 
 /**
- * 수동 [문장 교정] 2단계 AI 한글 오타 수정 키보드 (InputMethodService) · v1.2.
+ * 수동 [문장 교정] 2단계 AI 한글 오타 수정 키보드 (InputMethodService) · v1.3.
  *
- * v1.2 핵심 변경
+ * v1.3 핵심 변경 (삼성 키보드식 배열·비율·숫자 키패드)
+ * 0) 삼성 One UI 라이트 키보드 톤
+ *    - 한글·영문·기호 패널 맨 위에 상단 숫자줄(1 2 3 4 5 6 7 8 9 0 · 40dp), 문자행 50dp.
+ *    - 하단 행 [!#1] / [한/영] / [,] / [스페이스] / [.] / [엔터], Shift·백스페이스 1.5 비율.
+ *    - 비밀번호·이메일 입력란은 영문 QWERTY + 상단 숫자줄로 열고, [!#1] 기호 첫 줄에
+ *      비밀번호용 특수문자(! @ # $ % ^ & * ( ) - _ = +)를 1탭으로 배치. 교정/AI 는 기존대로 비활성화.
+ *    - 숫자·전화번호·PIN 입력란은 3×4 숫자 키패드(panel_numpad.xml)를 자동으로 띄운다.
+ *
+ * v1.2 핵심 변경 (유지)
  * 1) 키 입력 민감도/씹힘
  *    - 키 배경 여백은 drawable inset 으로만 주고, View 터치 영역은 키가 빈틈없이 맞닿는다(데드존 제거).
  *    - 일반 키(자모/모음/영문/숫자/기호/스페이스/엔터/시프트/한영/123)는 ACTION_DOWN 즉시 입력 + pressed + 가벼운 햅틱.
@@ -67,6 +75,9 @@ class AiKoreanImeService : InputMethodService() {
     private var panelHangul: View? = null
     private var panelEnglish: View? = null
     private var panelSymbols: View? = null
+    private var panelNumpad: View? = null
+    private var npAuxKey: TextView? = null
+    private var npEnterKey: TextView? = null
 
     // --- 클립보드 ---
     private var clipboardManager: ClipboardManager? = null
@@ -82,6 +93,8 @@ class AiKoreanImeService : InputMethodService() {
     private var isShift = false
     private var isPrivateField = false
     private var isNumericField = false
+    private var isPhoneField = false
+    private var isPasswordField = false
 
     /** 진행 중인 [문장 교정] 요청 ID. 새 요청/되돌리기/입력 시작 시 증가시켜 오래된 응답을 버린다. */
     private var correctionRequestId = 0L
@@ -132,6 +145,9 @@ class AiKoreanImeService : InputMethodService() {
         panelHangul = view.findViewById<View>(R.id.panelHangul)
         panelEnglish = view.findViewById<View>(R.id.panelEnglish)
         panelSymbols = view.findViewById<View>(R.id.panelSymbols)
+        panelNumpad = view.findViewById<View>(R.id.panelNumpad)
+        npAuxKey = view.findViewById<TextView>(R.id.np_aux)
+        npEnterKey = view.findViewById<TextView>(R.id.np_enter)
 
         clipboardPanel = view.findViewById<View>(R.id.clipboardPanel)
         clipboardTitle = view.findViewById<TextView>(R.id.tvClipboardTitle)
@@ -151,6 +167,7 @@ class AiKoreanImeService : InputMethodService() {
         bindKeys(panelHangul)
         bindKeys(panelEnglish)
         bindKeys(panelSymbols)
+        bindKeys(panelNumpad)
 
         updateKeyboardUi()
         updateStatus(idleStatus())
@@ -160,12 +177,13 @@ class AiKoreanImeService : InputMethodService() {
     override fun onStartInput(editorInfo: EditorInfo?, restarting: Boolean) {
         super.onStartInput(editorInfo, restarting)
         val inputType = editorInfo?.inputType ?: InputType.TYPE_CLASS_TEXT
-        val cls = inputType and InputType.TYPE_MASK_CLASS
+        isPhoneField = FieldKindPolicy.isPhone(inputType)
+        isNumericField = FieldKindPolicy.isNumeric(inputType)
+        isPasswordField = FieldKindPolicy.isPasswordOrEmail(inputType)
         isPrivateField = isSensitiveInputType(inputType)
-        isNumericField = cls == InputType.TYPE_CLASS_NUMBER || cls == InputType.TYPE_CLASS_PHONE
-        isEnglishMode = false
+        isEnglishMode = isPasswordField // 비밀번호·이메일은 영문 QWERTY + 상단 숫자줄로 시작
         isShift = false
-        isSymbolMode = isNumericField // 숫자 입력란이면 숫자/기호 패널로 시작
+        isSymbolMode = false // 숫자·전화번호·PIN 입력란은 panel_numpad 를 자동으로 띄운다
 
         invalidateCorrectionRequest()
         cancelLongPress()
@@ -179,6 +197,7 @@ class AiKoreanImeService : InputMethodService() {
         }
 
         if (keyboardRoot != null) {
+            updateNumpadLabels(editorInfo)
             updateKeyboardUi()
             updateStatus(idleStatus())
         }
@@ -188,10 +207,18 @@ class AiKoreanImeService : InputMethodService() {
         super.onStartInputView(info, restarting)
         // 입력 타입은 뷰가 뜰 때 한 번만 계산해 캐싱한다 (타이핑 중 재계산 없음).
         val inputType = info?.inputType ?: InputType.TYPE_CLASS_TEXT
-        val cls = inputType and InputType.TYPE_MASK_CLASS
+        isPhoneField = FieldKindPolicy.isPhone(inputType)
+        isNumericField = FieldKindPolicy.isNumeric(inputType)
+        isPasswordField = FieldKindPolicy.isPasswordOrEmail(inputType)
         isPrivateField = isSensitiveInputType(inputType)
-        isNumericField = cls == InputType.TYPE_CLASS_NUMBER || cls == InputType.TYPE_CLASS_PHONE
+        if (isPasswordField) {
+            // 비밀번호·이메일 입력란은 항상 영문 QWERTY + 상단 숫자줄로 연다.
+            isEnglishMode = true
+            isSymbolMode = false
+        }
         if (keyboardRoot != null) {
+            updateNumpadLabels(info)
+            updateKeyboardUi()
             updateStatus(idleStatus())
         }
     }
@@ -533,6 +560,12 @@ class AiKoreanImeService : InputMethodService() {
             }
 
             tag == "punct" || tag == "sym" -> handlePunct(view.text.toString())
+
+            // 상단 숫자줄·숫자 키패드 숫자 : 짧게 탭하면 숫자 즉시 입력
+            tag.startsWith("num:") -> handlePunct(tag.substringAfter("num:"))
+
+            // 숫자 키패드 왼쪽 아래 보조 키 : 전화번호면 *, 숫자 입력란이면 -
+            tag == "numpad_aux" -> handlePunct(FieldKindPolicy.numpadAuxChar(isPhoneField))
         }
     }
 
@@ -916,13 +949,38 @@ class AiKoreanImeService : InputMethodService() {
 
     private fun updateKeyboardUi() {
         val clipboardOpen = clipboardPanel?.visibility == View.VISIBLE
+        val numpad = isNumericField
+        panelNumpad?.visibility =
+            if (!clipboardOpen && numpad) View.VISIBLE else View.GONE
         panelHangul?.visibility =
-            if (!clipboardOpen && !isSymbolMode && !isEnglishMode) View.VISIBLE else View.GONE
+            if (!clipboardOpen && !numpad && !isSymbolMode && !isEnglishMode) View.VISIBLE else View.GONE
         panelEnglish?.visibility =
-            if (!clipboardOpen && !isSymbolMode && isEnglishMode) View.VISIBLE else View.GONE
+            if (!clipboardOpen && !numpad && !isSymbolMode && isEnglishMode) View.VISIBLE else View.GONE
         panelSymbols?.visibility =
-            if (!clipboardOpen && isSymbolMode) View.VISIBLE else View.GONE
+            if (!clipboardOpen && !numpad && isSymbolMode) View.VISIBLE else View.GONE
         updateKeyLabels()
+    }
+
+    /** 숫자 키패드의 보조 키(* 또는 -)와 완료/엔터 라벨을 현재 입력란에 맞춘다. */
+    private fun updateNumpadLabels(info: EditorInfo?) {
+        npAuxKey?.text = FieldKindPolicy.numpadAuxChar(isPhoneField)
+        npEnterKey?.text = imeActionLabel(info)
+    }
+
+    private fun imeActionLabel(info: EditorInfo?): String {
+        val imeOptions = info?.imeOptions ?: 0
+        val action = imeOptions and EditorInfo.IME_MASK_ACTION
+        val noEnterAction = (imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0
+        if (noEnterAction) return "엔터"
+        return when (action) {
+            EditorInfo.IME_ACTION_DONE -> "완료"
+            EditorInfo.IME_ACTION_GO -> "이동"
+            EditorInfo.IME_ACTION_SEARCH -> "검색"
+            EditorInfo.IME_ACTION_SEND -> "보내기"
+            EditorInfo.IME_ACTION_NEXT -> "다음"
+            EditorInfo.IME_ACTION_PREVIOUS -> "이전"
+            else -> "엔터"
+        }
     }
 
     private fun updateKeyLabels() {
@@ -948,20 +1006,7 @@ class AiKoreanImeService : InputMethodService() {
         else -> MSG_IDLE_MANUAL
     }
 
-    private fun isSensitiveInputType(inputType: Int): Boolean {
-        val cls = inputType and InputType.TYPE_MASK_CLASS
-        if (cls == InputType.TYPE_CLASS_NUMBER || cls == InputType.TYPE_CLASS_PHONE) return true
-        if (cls == InputType.TYPE_CLASS_TEXT) {
-            val variation = inputType and InputType.TYPE_MASK_VARIATION
-            if (variation == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
-                variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
-                variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
-            ) {
-                return true
-            }
-        }
-        return false
-    }
+    private fun isSensitiveInputType(inputType: Int): Boolean = FieldKindPolicy.isSensitive(inputType)
 
     private fun openSettings() {
         try {
